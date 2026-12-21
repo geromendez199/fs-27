@@ -1,0 +1,135 @@
+import {
+  T,
+  scene,
+  camera,
+  renderer,
+  halo,
+  group,
+  box,
+  cylinder,
+  mat,
+  mesh,
+  batch,
+  place,
+  glow,
+} from "./core.js";
+const sun = new T.DirectionalLight(),
+  ambient = new T.HemisphereLight(0xfffaff, 0xb79a85, 1);
+scene.add(sun, ambient, sun.target);
+sun.castShadow = true;
+sun.shadow.mapSize.set(1536, 1536);
+Object.assign(sun.shadow.camera, {
+  left: -32,
+  right: 32,
+  top: 32,
+  bottom: -32,
+  near: 0.5,
+  far: 145,
+});
+sun.shadow.normalBias = 0.035;
+sun.shadow.bias = -0.0003;
+const top = { value: new T.Color() },
+  edge = { value: new T.Color() };
+scene.fog = new T.FogExp2(edge.value, 0.009);
+let sky = new T.Mesh(
+  new T.SphereGeometry(260, 32, 20),
+  new T.ShaderMaterial({
+    side: T.BackSide,
+    depthWrite: false,
+    uniforms: { zenith: top, horizon: edge },
+    vertexShader:
+      "varying vec3 v;void main(){v=position;gl_Position=projectionMatrix*modelViewMatrix*vec4(position,1.);}",
+    fragmentShader: `varying vec3 v;uniform vec3 zenith,horizon;void main(){gl_FragColor=vec4(mix(horizon,zenith,smoothstep(0.,.38,normalize(v).y)),1.);
+ #include <tonemapping_fragment>
+ #include <colorspace_fragment>
+ }`,
+  }),
+);
+scene.add(sky);
+const disc = mesh(
+  scene,
+  new T.SphereGeometry(4, 24, 16),
+  new T.MeshBasicMaterial({ color: 0xffefbd, fog: false }),
+  0,
+  0,
+  0,
+);
+disc.castShadow = false;
+const flare = halo(scene, 0, 0, 0, 60, 0xffbc64);
+flare.material.fog = false;
+const clouds = batch(new T.IcosahedronGeometry(1, 1), mat(0xfff8ec), 100);
+for (let i = 0; i < 100; i++) {
+  let a = Math.floor(i / 5) * 2.4;
+  place(
+    clouds,
+    i,
+    100 * Math.sin(a) + Math.random() * 22,
+    22 + 6 * Math.sin(3 * a) + Math.random() * 3,
+    100 * Math.cos(a),
+    9,
+    2 + Math.random() * 3,
+    6,
+  );
+}
+const rain = batch(
+  new T.BoxGeometry(),
+  new T.MeshBasicMaterial({
+    color: 0xb2c9d5,
+    transparent: true,
+    opacity: 0.42,
+  }),
+  450,
+);
+const night = new T.Color(0x081530),
+  day = new T.Color(0x398bd9),
+  warm = new T.Color(0xff9853),
+  white = new T.Color(0xfff4df);
+export function light(hour, t, pos) {
+  let a = ((hour - 6) * Math.PI) / 12,
+    h = Math.sin(a),
+    d = T.MathUtils.smoothstep(h, -0.16, 0.32),
+    gold = Math.exp(-10 * h * h),
+    wet = T.MathUtils.smoothstep(Math.sin(a * 3), 0.72, 1);
+  top.value
+    .copy(night)
+    .lerp(day, d)
+    .lerp(new T.Color(0x737f8c), wet * d);
+  edge.value
+    .set(0x273452)
+    .lerp(new T.Color(0xffefd3), d)
+    .lerp(warm, gold * 0.8)
+    .lerp(new T.Color(0x8293a1), wet * d);
+  scene.fog.color.copy(edge.value);
+  scene.fog.density = 0.008 + wet * 0.009;
+  sky.position.copy(camera.position);
+  clouds.rotation.y = t * 0.006;
+  let dir = new T.Vector3(-Math.cos(a) * 0.55, h, -1.15).normalize();
+  disc.position.copy(camera.position).addScaledVector(dir, 190);
+  flare.position.copy(disc.position);
+  flare.material.opacity = 1 - wet;
+  disc.visible = wet < 0.8;
+  sun.position.copy(pos).addScaledVector(dir, 70);
+  sun.target.position.copy(pos);
+  sun.color.copy(white).lerp(warm, gold);
+  sun.intensity = 3.1 * T.MathUtils.smoothstep(h, 0, 0.32) * (1 - 0.82 * wet);
+  ambient.intensity = 0.45 + d * 1.45;
+  ambient.color.set(0x86aaff).lerp(white, d);
+  renderer.toneMappingExposure = 1.03;
+  rain.visible = wet > 0.28;
+  if (rain.visible) {
+    rain.count = Math.floor(wet * 450);
+    for (let i = 0; i < rain.count; i++)
+      place(
+        rain,
+        i,
+        pos.x + 12 * Math.sin(i * 37),
+        12 - ((t * 16 + i * 0.731) % 12),
+        pos.z + 12 * Math.cos(i * 11),
+        0.012,
+        0.32,
+        0.012,
+      );
+  }
+  rain.instanceMatrix.needsUpdate = true;
+  return { wet, d };
+}
