@@ -2,12 +2,12 @@
 <html lang="es">
 <meta charset="utf-8">
 <meta name="viewport" content="width=device-width, initial-scale=1">
-<title>Cosecha 2027 · Reto diario</title>
+<title>FS-27 · Reto diario</title>
 <style>
 *{box-sizing:border-box}body{background:#102e25;color:#fff8dc;font:16px system-ui;margin:0}main{max-width:660px;margin:auto;padding:14px}header,.row{display:flex;align-items:center;justify-content:space-between;gap:8px}h1{font:italic 1000 clamp(24px,6vw,40px) system-ui;letter-spacing:-1.5px;margin:0}em,b{color:#ffce51}small{font:bold 11px monospace;letter-spacing:1px;color:#b7d7b5}.row{margin:12px 0}b{display:block;font: bold 22px monospace}canvas{width:100%;display:block;image-rendering:pixelated;border-radius:14px;touch-action:none}button,input{font:bold 16px system-ui;border:0;border-radius:12px;padding:13px;min-width:0}button{background:#ffca48;box-shadow:0 4px #bb761e;color:#182f23;cursor:pointer;touch-action:manipulation;user-select:none;-webkit-user-select:none}button:active{transform:translateY(3px)}input{background:#234638;color:white;width:40%}input::placeholder{color:#c3d8c8}#start{flex:1}p{font-size:14px;color:#daebd6;margin:12px 0}nav{display:grid;grid-template-columns:repeat(4,1fr);gap:10px;margin:14px 0}nav button{font-size:26px;background:#316047;color:white;box-shadow:0 4px #081f19}section{background:#1c4033;padding:14px;border-radius:14px;margin-top:20px}li{padding:5px} [hidden]{display:none!important}
 </style>
 <main>
-<header><h1>COSECHA <em>2027</em></h1><small id="date"></small></header>
+<header><h1>FS-<em>27</em></h1><small id="date"></small></header>
 <div class="row"><div><small>TIEMPO</small><b id="clock">60 s</b></div><div><small>TRIGO</small><b id="score">0 kg</b></div><div><small>MI RÉCORD</small><b id="best"></b></div></div>
 <canvas width="320" height="256"></canvas>
 <nav hidden><button>←</button><button>↑</button><button>↓</button><button>→</button></nav>
@@ -100,7 +100,7 @@ c.onpointermove=e=>{if(!origin||!active)return;let a=e.clientX-origin.clientX,b=
 c.onpointerup=c.onpointercancel=()=>origin=null
 $('#share').onclick=async()=>{
  let url=location.href.split('#')[0]+'#'+encodeURIComponent(table())
- try{if(navigator.share)await navigator.share({text:'¿Cuánto trigo podés cosechar en 60 segundos?',url})
+ try{if(navigator.share)await navigator.share({text:'Te desafío en FS-27. ¿Cuánto trigo podés cosechar en 60 segundos?',url})
  else{await navigator.clipboard.writeText(url);$('#share').textContent='Copiado ✓'}}
  catch(e){if(e.name!=='AbortError')prompt('Copiá el enlace',url)}
 }
