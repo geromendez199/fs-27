@@ -1,0 +1,107 @@
+<!doctype html>
+<html lang="es">
+<meta charset="utf-8">
+<meta name="viewport" content="width=device-width, initial-scale=1">
+<title>Cosecha 2027 · Reto diario</title>
+<style>
+*{box-sizing:border-box}body{background:#102e25;color:#fff8dc;font:16px system-ui;margin:0}main{max-width:660px;margin:auto;padding:14px}header,.row{display:flex;align-items:center;justify-content:space-between;gap:8px}h1{font:italic 1000 clamp(24px,6vw,40px) system-ui;letter-spacing:-1.5px;margin:0}em,b{color:#ffce51}small{font:bold 11px monospace;letter-spacing:1px;color:#b7d7b5}.row{margin:12px 0}b{display:block;font: bold 22px monospace}canvas{width:100%;display:block;image-rendering:pixelated;border-radius:14px;touch-action:none}button,input{font:bold 16px system-ui;border:0;border-radius:12px;padding:13px;min-width:0}button{background:#ffca48;box-shadow:0 4px #bb761e;color:#182f23;cursor:pointer;touch-action:manipulation;user-select:none;-webkit-user-select:none}button:active{transform:translateY(3px)}input{background:#234638;color:white;width:40%}input::placeholder{color:#c3d8c8}#start{flex:1}p{font-size:14px;color:#daebd6;margin:12px 0}nav{display:grid;grid-template-columns:repeat(4,1fr);gap:10px;margin:14px 0}nav button{font-size:26px;background:#316047;color:white;box-shadow:0 4px #081f19}section{background:#1c4033;padding:14px;border-radius:14px;margin-top:20px}li{padding:5px} [hidden]{display:none!important}
+</style>
+<main>
+<header><h1>COSECHA <em>2027</em></h1><small id="date"></small></header>
+<div class="row"><div><small>TIEMPO</small><b id="clock">60 s</b></div><div><small>TRIGO</small><b id="score">0 kg</b></div><div><small>MI RÉCORD</small><b id="best"></b></div></div>
+<canvas width="320" height="256"></canvas>
+<nav hidden><button>←</button><button>↑</button><button>↓</button><button>→</button></nav>
+<p id="tip">Cosechá el trigo en 60 segundos. Deslizá el dedo o usá las flechas para girar. La máquina avanza sola y se detiene ante rocas y bordes.</p>
+<div class="row" id="menu"><input id="nick" placeholder="Tu apodo" maxlength="15" aria-label="Tu apodo"><button id="start">Empezar reto</button></div>
+<section><header><strong>🏆 Liga del día</strong><button id="share">Desafiar</button></header><ol></ol><p id="info">El enlace incluye la tabla actual. Pasen el último enlace al siguiente jugador para sumar marcas. El campo cambia a las 00 UTC.</p></section>
+</main>
+<script>
+const $=s=>document.querySelector(s), c=$('canvas'),g=c.getContext('2d'),day=new Date().toISOString().slice(0,10)
+let seed=+day.replaceAll('-',''),random=()=> (seed=seed*16807%2147483647)/2147483647
+$('#date').textContent='RETO '+day.slice(8)+'/'+day.slice(5,7)
+let ranks=new Map(),record=0
+function merge(data){
+ if(data?.day!==day||!Array.isArray(data.rows))return
+ for(let row of data.rows)if(Array.isArray(row)){
+ let [n,v]=row
+ if(typeof n==='string'&&n.length<=15&&Number.isInteger(v)&&v>=0&&v<=2380)ranks.set(n,Math.max(v,ranks.get(n)||0))
+ }}
+try{merge(JSON.parse(localStorage.liga));}catch{}
+try{merge(JSON.parse(decodeURIComponent(location.hash.slice(1))))}catch{}
+try{$('#nick').value=localStorage.apodo||'';record=Number(localStorage[day])||0}catch{}
+function table(){
+ $('#best').textContent=record+' kg'
+ let rows=[...ranks].sort((a,b)=>b[1]-a[1]).slice(0,100)
+ $('ol').replaceChildren(...rows.map(([n,v])=>{let li=document.createElement('li');li.textContent=n+' · '+v+' kg';return li}))
+ return JSON.stringify({day,rows})
+}
+table()
+const rocks=new Set()
+while(rocks.size<14)rocks.add(18+Math.floor(random()*216))
+const rect=(x,y,w,h,col)=>{g.fillStyle=col;g.fillRect(x,y,w,h)}
+rect(0,0,320,256,'#65943e')
+for(let i=0;i<1700;i++)rect(random()*320|0,random()*256|0,2,2,random()<.5?'#719f42':'#568839')
+for(let y of [12,235]){
+ rect(0,y,320,4,'#75492d');rect(0,y,320,2,'#efbd79')
+ for(let i=6;i<320;i+=16)rect(i,y-2,4,9,'#c58750')
+}
+for(let x of [6,292])for(let y=20;y<230;y+=25){
+ rect(x+3,y+5,19,18,'#386336');rect(x,y+4,20,14,'#255839');rect(x+3,y,14,15,'#448332');rect(x+4,y,9,6,'#9bbe43')
+}
+rect(25,17,270,222,'#926035')
+let cut,x,y,d,active=false,t0,steps,points
+function draw(){
+ for(let i=0;i<252;i++){
+ let a=28+i%18*15,b=20+Math.floor(i/18)*15
+ rect(a,b,15,15,cut.has(i)?'#945127':'#d48c27')
+ if(rocks.has(i)){
+ rect(a,b,15,15,'#77933c');rect(a+1,b+5,13,9,'#414838');rect(a+2,b+2,11,9,'#888a78');rect(a+4,b+1,7,4,'#cac7a4')
+ }else for(let j=1;j<15;j+=5){
+ rect(a+j,b,2,15,cut.has(i)?'#713f28':'#b66b21')
+ for(let k=0;k<15;k+=5)rect(a+j,b+k,3,cut.has(i)?1:4,cut.has(i)?'#de9c49':(i+j+k)%3?'#ffcc45':'#ffe17c')
+ }}
+ g.save();g.translate(35+x*15,27+y*15);g.rotate(d*Math.PI/2)
+ rect(-9,-7,14,15,'#372f23');rect(-10,-5,15,10,'#ca3722');rect(-9,-4,8,7,'#ff6130');rect(-5,-3,3,5,'#ffe5a0');rect(0,-5,5,10,'#193838');rect(1,-4,3,6,'#91d6ce');rect(6,-9,3,18,'#512916');for(let j=-9;j<10;j+=3)rect(7,j,4,2,'#e63517')
+ g.restore();$('#score').textContent=points+' kg'
+}
+function reset(){x=0;y=0;cut=new Set();d=0;points=steps=0;draw()}
+reset()
+function finish(){
+ active=false;let n=$('#nick').value.trim()||'Jugador'
+ record=Math.max(record,points);ranks.set(n,Math.max(points,ranks.get(n)||0))
+ let data=table()
+ try{localStorage.liga=data;localStorage.apodo=n;localStorage[day]=record}catch{}
+ $('#menu').hidden=false;$('nav').hidden=true;$('#share').hidden=false;$('#start').textContent='Reintentar'
+ $('#tip').textContent='Cosechaste '+points+' kg de 2380 kg. ¡Compartí tu marca!'
+}
+function frame(){
+ let elapsed=performance.now()-t0
+ $('#clock').textContent=Math.max(0,Math.ceil(60-elapsed/1000))+' s'
+ while(steps<Math.min(300,Math.floor(elapsed/200))){
+ steps++
+ let a=x+[1,0,-1,0][d],b=y+[0,1,0,-1][d],i=b*18+a
+ if(a>=0&&a<18&&b>=0&&b<14&&!rocks.has(i)){x=a;y=b;cut.add(i)}
+ points=cut.size*10;draw()
+ }
+ if(elapsed>=60000||points===2380)finish()
+ else requestAnimationFrame(frame)
+}
+$('#start').onclick=()=>{
+ if(day!==new Date().toISOString().slice(0,10))return location.reload()
+ reset();cut.add(0);points=10;draw();active=true;t0=performance.now()
+ $('#menu').hidden=true;$('nav').hidden=false;$('#share').hidden=true;$('#tip').textContent='Cada parcela nueva vale 10 kg. Girá al llegar al borde.'
+ frame()
+}
+document.querySelectorAll('nav button').forEach((btn,i)=>btn.onpointerdown=()=>d=[2,3,1,0][i])
+onkeydown=e=>{let i=['ArrowRight','ArrowDown','ArrowLeft','ArrowUp'].indexOf(e.key);if(active&&i>=0){e.preventDefault();d=i}}
+let origin
+c.onpointerdown=e=>{origin=e;c.setPointerCapture(e.pointerId)}
+c.onpointermove=e=>{if(!origin||!active)return;let a=e.clientX-origin.clientX,b=e.clientY-origin.clientY;if(Math.max(Math.abs(a),Math.abs(b))>14){d=Math.abs(a)>Math.abs(b)?a>0?0:2:b>0?1:3;origin=e}}
+c.onpointerup=c.onpointercancel=()=>origin=null
+$('#share').onclick=async()=>{
+ let url=location.href.split('#')[0]+'#'+encodeURIComponent(table())
+ try{if(navigator.share)await navigator.share({text:'¿Cuánto trigo podés cosechar en 60 segundos?',url})
+ else{await navigator.clipboard.writeText(url);$('#share').textContent='Copiado ✓'}}
+ catch(e){if(e.name!=='AbortError')prompt('Copiá el enlace',url)}
+}
+</script></html>
