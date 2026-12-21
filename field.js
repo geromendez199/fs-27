@@ -12,7 +12,8 @@ import {
   grain,
   glow,
 } from "./core.js";
-const rand = Math.random;
+let seed = 2027;
+const rand = () => (seed = (seed * 16807) % 2147483647) / 2147483647;
 const grass = grain.clone();
 grass.repeat.set(80, 80);
 box(scene, 0, -0.14, 0, 320, 0.22, 320, mat(0x829544, 1, 0, { map: grass }));
@@ -109,15 +110,21 @@ const ring = mesh(
   4,
   14,
 );
+const gust = { value: 1 };
 const wind = { value: 0 };
 function windy(m) {
   m.onBeforeCompile = (shader) => {
     shader.uniforms.uTime = wind;
+    shader.uniforms.gust = gust;
+    shader.fragmentShader = shader.fragmentShader.replace(
+      "#include <opaque_fragment>",
+      "outgoingLight += diffuseColor.rgb * reflectedLight.indirectDiffuse * .24;\n#include <opaque_fragment>",
+    );
     shader.vertexShader =
-      "uniform float uTime;\n" +
+      "uniform float uTime,gust;\n" +
       shader.vertexShader.replace(
         "#include <begin_vertex>",
-        "#include <begin_vertex>\ntransformed.x+=.09*position.y*sin(uTime*2.+instanceMatrix[3].x*1.7+instanceMatrix[3].z);",
+        "#include <begin_vertex>\ntransformed.x+=gust*.09*position.y*sin(uTime*2.+instanceMatrix[3].x*1.7+instanceMatrix[3].z);",
       );
   };
   return m;
@@ -172,7 +179,7 @@ const stalks = batch(
 );
 const ears = batch(
   new T.CylinderGeometry(0.018, 0.059, 0.32, 3, 1, true).translate(0, 1, 0),
-  windy(mat(0xffce55, 0.8, 0, { map: grain })),
+  windy(mat(0xffffff, 0.8, 0, { map: grain })),
   320 * 64,
 );
 export const cells = Array.from({ length: 320 }, (_, i) => ({
@@ -184,53 +191,115 @@ export const cells = Array.from({ length: 320 }, (_, i) => ({
 const colors = [0xe3aa57, 0, 0, 0x95cb3c, 0x619125, 0xe1a633].map(
   (v) => new T.Color(v),
 );
-let dirty = true;
+const water = batch(
+  new T.PlaneGeometry(2, 2).rotateX(-Math.PI / 2),
+  new T.MeshPhysicalMaterial({
+    color: 0x679c9f,
+    roughness: 0.07,
+    clearcoat: 1,
+    transparent: true,
+    opacity: 0.72,
+    bumpMap: grain,
+    bumpScale: 0.009,
+  }),
+  320,
+);
+const foliage = [0xb9db78, 0x94ba65, 0xff9036, 0xd0c6b5].map(
+  (c) => new T.Color(c),
+);
+const palette = [0xffca52, 0xe8a134, 0xcbe680, 0xf2e09c].map(
+  (c) => new T.Color(c),
+);
+const changed = new Set(cells);
+export function refresh() {
+  for (const c of cells) changed.add(c);
+}
 function rebuild() {
-  for (let m of [...soil, stalks, ears]) m.count = 0;
-  for (let { x, z, state: s } of cells) {
-    let m = soil[Math.min(s, 2)];
-    place(m, m.count++, x, 0, z, 1, 1, 1);
-    if (s === 1 || s === 2) continue;
+  for (const m of [...soil, water]) m.count = 0;
+  for (const c of cells) {
+    const m = soil[Math.min(2, c.state)];
+    place(m, m.count++, c.x, 0, c.z, 1, 1, 1);
+    if (c.crop === 3 && c.state >= 2)
+      place(water, water.count++, c.x, 0.09, c.z, 1, 1, 1);
+  }
+  for (const c of changed) {
+    const { x, z, state: s, crop = 0 } = c;
+    const start = ((z + 19) * 8 + (x + 15) / 2) * 64;
     for (let k = 0; k < 64; k++) {
-      let a = x - 0.9 + (k % 8) * 0.25 + 0.06 * Math.sin(k * 5),
-        b = z - 0.9 + (k >> 3) * 0.25 + 0.07 * Math.cos(k),
-        h = [0.13, 0, 0, 0.28, 0.74, 1.2][s] * (0.92 + 0.1 * Math.sin(k + x));
-      stalks.setColorAt(stalks.count, colors[s]);
-      place(stalks, stalks.count++, a, 0, b, 1, h, 1);
-      if (s === 5) place(ears, ears.count++, a, 0, b, 1, h, 1);
+      const a = x - 0.9 + (k % 8) * 0.25 + 0.06 * Math.sin(k * 5),
+        b = z - 0.9 + (k >> 3) * 0.25 + 0.07 * Math.cos(k);
+      const h =
+        [0.13, 0, 0, 0.28, 0.74, 1.2][s] *
+        (0.92 + 0.1 * Math.sin(k + x)) *
+        (crop === 2 ? 1.65 : 1);
+      const i = start + k;
+      stalks.setColorAt(i, s === 5 ? palette[crop] : colors[s]);
+      ears.setColorAt(i, palette[crop]);
+      place(stalks, i, a, h ? 0 : -80, b, 1, h || 1, 1);
+      place(ears, i, a, s === 5 ? 0 : -80, b, crop === 2 ? 2 : 1, h || 1, 1);
+    }
+    for (let m of [stalks, ears]) {
+      m.instanceMatrix.addUpdateRange(start * 16, 64 * 16);
+      m.instanceColor.addUpdateRange(start * 3, 64 * 3);
     }
   }
-  for (let m of [...soil, stalks, ears]) m.instanceMatrix.needsUpdate = true;
-  if (stalks.instanceColor) stalks.instanceColor.needsUpdate = true;
-  dirty = false;
+  for (let m of [...soil, water, stalks, ears])
+    m.instanceMatrix.needsUpdate = true;
+  ears.instanceColor.needsUpdate = stalks.instanceColor.needsUpdate = true;
+  changed.clear();
 }
-export function grow(dt, t, wet) {
+export function grow(
+  dt,
+  t,
+  wet,
+  { season = 0, wind: strength = 1, blend = 0, hail = false } = {},
+) {
   wind.value = t;
+  gust.value = strength;
+  leaves.material.color
+    .copy(foliage[season])
+    .lerp(foliage[(season + 1) % 4], blend);
+  plow.roughness = 0.54 - wet * 0.4;
+  dry.roughness = 0.97 - wet * 0.6;
+  seeded.roughness = 0.8 - wet * 0.56;
+  dry.color.set(0xad7d48).multiplyScalar(1 - wet * 0.48);
   ring.rotation.y = t;
   ring.position.y = 4 + 0.25 * Math.sin(t * 2);
   for (let c of cells)
     if (c.state >= 2 && c.state < 5) {
-      c.age += dt * (1 + wet);
+      c.age += dt * (hail ? 0.18 : 1 + wet);
       if (c.age >= 9) {
         c.age = 0;
         c.state++;
-        dirty = true;
+        changed.add(c);
       }
     }
-  if (dirty) rebuild();
+  if (changed.size) rebuild();
 }
-export function work(x, z, tool, room) {
+export function surface(x, z) {
+  if (Math.abs(x) >= 16 || Math.abs(z) >= 20) return 0;
+  const c = cells[Math.floor((z + 20) / 2) * 16 + Math.floor((x + 16) / 2)];
+  return c.crop === 3 && c.state >= 2 ? 1 : c.state === 1 ? 0.65 : 0.18;
+}
+export function work(x, z, tool, room, v = { seed: 0, load: 0 }) {
   let count = 0;
-  for (let c of cells)
+  for (let c of cells) {
     if (
-      Math.hypot(c.x - x, c.z - z) < 2.25 &&
-      c.state === [5, 0, 1][tool] &&
-      (tool || room >= 10 * (count + 1))
-    ) {
-      c.state = [0, 1, 2][tool];
-      c.age = 0;
-      count++;
-      dirty = true;
+      Math.abs(c.x - x) > 2.25 ||
+      Math.hypot(c.x - x, c.z - z) >= 2.25 ||
+      c.state !== [5, 0, 1][tool]
+    )
+      continue;
+    if (!tool) {
+      if (room < 10 * (count + 1)) break;
+      if ((v.load || count) && v.cargo !== (c.crop || 0)) continue;
+      v.cargo = c.crop || 0;
     }
+    if (tool === 2) c.crop = v.seed;
+    c.state = [0, 1, 2][tool];
+    c.age = 0;
+    count++;
+    changed.add(c);
+  }
   return count;
 }

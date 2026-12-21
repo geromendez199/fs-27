@@ -1,0 +1,65 @@
+import { T, renderer, camera } from "./core.js";
+import { altitude } from "./terrain.js";
+const eye = new T.Vector3(),
+  target = new T.Vector3(),
+  canvas = renderer.domElement;
+let previous = -1,
+  yaw = -0.41,
+  tilt = 0.34,
+  dist = 13,
+  zoom = 13,
+  drag;
+canvas.onpointerdown = (e) => {
+  canvas.setPointerCapture(e.pointerId);
+  drag = e;
+};
+canvas.onpointermove = (e) => {
+  if (!drag || drag.pointerId !== e.pointerId) return;
+  yaw -= (e.clientX - drag.clientX) * 0.007;
+  tilt = T.MathUtils.clamp(
+    tilt + (e.clientY - drag.clientY) * 0.006,
+    0.07,
+    1.36,
+  );
+  drag = e;
+};
+canvas.onlostpointercapture = () => (drag = null);
+canvas.onwheel = (e) => {
+  e.preventDefault();
+  zoom = T.MathUtils.clamp(zoom + e.deltaY * 0.014, 6, 24);
+};
+canvas.ondblclick = () => {
+  yaw = -0.41;
+  tilt = 0.34;
+  zoom = 13;
+};
+export function follow(v, rig, dt, t) {
+  const cab = v.camera === 2,
+    work = v.camera === 1;
+  dist = T.MathUtils.damp(dist, zoom, 7, dt);
+  let a = work ? 0 : yaw,
+    b = work ? 1.32 : tilt + (camera.aspect < 1 ? 0.13 : 0);
+  eye.set(
+    Math.sin(a) * dist * Math.cos(b),
+    1.6 + dist * Math.sin(b),
+    Math.cos(a) * dist * Math.cos(b),
+  );
+  if (cab) eye.set(0, 2.81, -2.56);
+  rig.localToWorld(eye);
+  camera.position.lerp(
+    eye,
+    previous !== v.camera || cab ? 1 : 1 - Math.exp(-7 * dt),
+  );
+  const p = camera.position;
+  p.y = Math.max(p.y, altitude(p.x, p.z) + 0.55);
+  previous = v.camera;
+  target.set(
+    0,
+    cab ? 0.74 : work ? 0 : 2.05,
+    cab ? -11 : work ? (v.tool ? 1 : -1) : -2.3,
+  );
+  rig.localToWorld(target);
+  target.y +=
+    Math.sin(22 * t) * v.rough * Math.min(0.065, Math.abs(v.speed) * 0.012);
+  camera.lookAt(target);
+}

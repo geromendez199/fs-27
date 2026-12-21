@@ -14,7 +14,15 @@ import {
 export const rig = group(scene, 0, 0, 24),
   body = group(rig),
   wheels = [];
-const red = mat(0xce2916, 0.27, 0.22),
+const dirt = { value: 0 };
+const red = new T.MeshPhysicalMaterial({
+    color: 0xd22c13,
+    roughness: 0.28,
+    metalness: 0.34,
+    clearcoat: 0.84,
+    clearcoatRoughness: 0.22,
+    roughnessMap: grain,
+  }),
   black = 0x1b2425,
   cream = 0xfff5da,
   steel = mat(0x808585, 0.43, 0.52),
@@ -128,6 +136,8 @@ const rear = new T.SpotLight(0xffedce, 0, 16, 0.76, 0.6, 1.6);
 rear.position.set(0, 2.19, 2.5);
 rear.target.position.set(0, 0, 7);
 body.add(rear, rear.target);
+const tails = [],
+  signals = [];
 const lamps = [rear],
   beacon = halo(body, 0.94, 3.43, -1.64, 1.7, 0xff7800);
 cylinder(
@@ -140,6 +150,7 @@ cylinder(
   new T.MeshBasicMaterial({ color: 0xff9800 }),
 );
 for (let s of [-1, 1]) {
+  signals.push(halo(body, s * 1.22, 1.44, 2.49, 1.14, 0xff8908));
   let lamp = new T.SpotLight(0xffedbd, 0, 32, 0.51, 0.52, 1.5);
   lamp.position.set(s * 0.82, 3.04, -2.59);
   lamp.target.position.set(s * 2, 0, -13);
@@ -156,7 +167,7 @@ for (let s of [-1, 1]) {
       0.09,
       new T.MeshBasicMaterial({ color: 0xffffe4 }),
     );
-  halo(body, s, 1.16, 2.47, 0.79, 0xff2813);
+  tails.push(halo(body, s, 1.16, 2.47, 0.79, 0xff2813));
   box(
     body,
     s,
@@ -188,10 +199,26 @@ for (let p of [plow, seeder]) {
     box(p, x, 0.29, 0, 0.14, 0.6, 0.43, steel).rotation.x = 0.34;
 }
 box(seeder, 0, 1, 0, 3.85, 0.74, 0.78, cream);
-const eye = new T.Vector3(),
-  target = new T.Vector3();
+
 pipe.rotation.y = 1.55;
-let previous = -1;
+import { follow } from "./camera.js";
+import { contact } from "./core.js";
+for (let s of [-1, 1])
+  for (let z of [-1.28, 1.49]) contact(rig, s * 1.29, z, 1.6, 2.6);
+const shade = contact(rig, 0, 3, 6, 2.3);
+red.onBeforeCompile = (shader) => {
+  shader.uniforms.dirt = dirt;
+  shader.fragmentShader =
+    "uniform float dirt;\n" +
+    shader.fragmentShader.replace(
+      "#include <color_fragment>",
+      "#include <color_fragment>\ndiffuseColor.rgb=mix(diffuseColor.rgb,vec3(.17,.082,.034),smoothstep(.42,1.,texture2D(roughnessMap,vRoughnessMapUv).r*dirt*1.54));",
+    );
+};
+const brake = new T.PointLight(0xff1600, 0, 4);
+brake.position.set(0, 1.2, 2.75);
+body.add(brake);
+
 export function animate(v, dt, t) {
   const { speed, steer, tool, active, cab, lights, load, capacity, selling } =
     v;
@@ -201,16 +228,39 @@ export function animate(v, dt, t) {
     0.03 *
     Math.sin(rig.position.z * 3 + rig.position.x * 2) *
     Math.min(1, Math.abs(speed) / 4);
-  body.rotation.x = v.accel * 0.004;
+  body.rotation.x = T.MathUtils.damp(
+    body.rotation.x,
+    v.pitch +
+      v.accel * 0.008 +
+      v.rough * Math.sin(t * 18) * Math.abs(speed) * 0.003,
+    9,
+    dt,
+  );
+  dirt.value = v.dirt;
+  rubber.color.set(0x392f27).lerp(new T.Color(0x906544), v.dirt);
+  shade.position.z = tool ? 3 : -3;
+  shade.visible = v.attached;
+  tails.forEach(
+    (l) => (l.material.opacity = v.braking ? 1 : lights ? 0.58 : 0.1),
+  );
+  brake.intensity = v.braking ? 7 : 0;
+  signals.forEach(
+    (l, i) =>
+      (l.material.opacity =
+        (i === 0 ? steer > 0.18 : steer < -0.18) && Math.sin(t * 10) > 0
+          ? 1
+          : 0),
+  );
+
   for (let w of wheels) {
     w.wheel.rotation.x -= (speed * dt) / w.r;
     if (w.front) w.pivot.rotation.y = steer;
   }
   [header, plow, seeder].forEach((p, i) => {
-    p.visible = i === tool;
+    p.visible = v.attached && i === tool;
     p.position.y = active ? 0 : 0.46;
   });
-  if (active) reel.rotation.x += dt * 4;
+  if (active && v.power) reel.rotation.x += dt * 4;
   grainLoad.visible = load > 0;
   grainLoad.position.y = 2.68 + (0.48 * load) / capacity;
   pipe.rotation.y = T.MathUtils.damp(
@@ -222,18 +272,5 @@ export function animate(v, dt, t) {
   for (let lamp of lamps)
     lamp.intensity = lights ? (lamp === rear ? 28 : 49) : 0;
   beacon.material.opacity = active ? 0.5 + 0.5 * Math.sin(t * 9) : 0;
-  eye.set(
-    cab ? 0 : camera.aspect < 1 ? -3.8 : -5.8,
-    cab ? 2.81 : camera.aspect < 1 ? 8 : 5.4,
-    cab ? -2.51 : camera.aspect < 1 ? 13 : 12,
-  );
-  rig.localToWorld(eye);
-  camera.position.lerp(
-    eye,
-    previous !== cab || cab ? 1 : 1 - Math.exp(-6 * dt),
-  );
-  previous = cab;
-  target.set(0, cab ? 0.74 : camera.aspect < 1 ? 1.85 : 2.1, cab ? -11 : -2.3);
-  rig.localToWorld(target);
-  camera.lookAt(target);
+  follow(v, rig, dt, t);
 }

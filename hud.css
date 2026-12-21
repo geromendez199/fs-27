@@ -279,3 +279,122 @@ h2 {
   white-space: nowrap;
   padding-inline: 4px;
 }
+section {
+  flex-direction: column;
+}
+section button {
+  width: 48px;
+  padding: 3px;
+  font-size: 14px;
+}
+select {
+  background: #294236;
+  color: white;
+  border-radius: 9px;
+  border: none;
+  padding: 10px;
+  font: inherit;
+}
+#state {
+  color: #ffdf8a;
+  font-size: 10px;
+}
+dialog {
+  overscroll-behavior: contain;
+}
+dialog button {
+  margin-block: 3px;
+}
+#tools button {
+  padding-inline: 6px;
+}
+@media (max-width: 620px) {
+  #speed {
+    font-size: 12px;
+  }
+  #state,
+  #fuel {
+    font-size: 9px;
+  }
+  header {
+    gap: 7px;
+  }
+  #season {
+    font-size: 10px;
+  }
+}
+@media (max-height: 550px) {
+  section,
+  section div {
+    display: flex;
+    flex-direction: row;
+  }
+  section button {
+    width: 36px;
+    min-width: 32px;
+  }
+}
+#speed,
+#state,
+#fuel {
+  white-space: nowrap;
+}
+@media (min-width: 800px) and (min-height: 501px) {
+  article {
+    width: 442px;
+  }
+  #note {
+    bottom: 110px;
+  }
+}
+@media (max-width: 620px) {
+  article {
+    width: 180px;
+  }
+  #speed {
+    font-size: 11px;
+  }
+  article .line {
+    gap: 3px;
+  }
+}
+@media (max-width: 335px) {
+  .drive button {
+    width: 44px;
+  }
+  article {
+    width: 168px;
+  }
+}
+summary {
+  cursor: pointer;
+  padding: 13px 0;
+  color: #ffcf58;
+}
+#operations button {
+  width: 100%;
+  margin: 3px 0;
+  text-align: left;
+  font-size: 13px;
+}
+#status {
+  position: sticky;
+  bottom: 0;
+  background: #182821;
+}
+@media (max-width: 620px) and (min-height: 551px) {
+  section button {
+    min-height: 35px;
+    width: 41px;
+    font-size: 12px;
+    margin: 2px;
+  }
+}
+@media (max-height: 550px) {
+  section {
+    flex-direction: column;
+  }
+  section div {
+    justify-content: flex-end;
+  }
+}

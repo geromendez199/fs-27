@@ -1,0 +1,206 @@
+import { guide, startRow } from "./guidance.js";
+import { T } from "./core.js";
+import { altitude } from "./terrain.js";
+import { surface } from "./field.js";
+const { clamp, damp } = T.MathUtils;
+const actions = {
+  KeyC: "cruise",
+  KeyH: "worker",
+  KeyG: "gps",
+  KeyP: "park",
+  KeyB: "power",
+  Space: "power",
+  KeyV: "active",
+  KeyF: "active",
+  KeyL: "lamp",
+  KeyQ: "detach",
+  KeyE: "attach",
+  Tab: "view",
+  KeyR: "tool",
+};
+const alias = {
+  KeyW: "ArrowUp",
+  KeyA: "ArrowLeft",
+  KeyS: "ArrowDown",
+  KeyD: "ArrowRight",
+};
+const keys = new Set(),
+  $ = (id) => document.getElementById(id);
+let buttons = [],
+  throttle = 0,
+  turn = 0;
+export function setup(v, rig, notify, dialog) {
+  const stop = () => {
+    keys.clear();
+    v.cruise = 0;
+    v.gps = null;
+    turn = throttle = 0;
+  };
+  onblur = stop;
+  dialog.addEventListener("close", stop);
+  for (let b of document.querySelectorAll("[data-key]")) {
+    b.onpointerdown = (e) => {
+      b.setPointerCapture(e.pointerId);
+      keys.add(b.dataset.key);
+    };
+    b.onlostpointercapture =
+      b.onpointercancel =
+      b.onpointerup =
+        () => keys.delete(b.dataset.key);
+  }
+  onkeydown = (e) => {
+    if (dialog.open) return;
+    let id = actions[e.code];
+    if (id || /^Digit[123]$/.test(e.code)) {
+      e.preventDefault();
+      if (!e.repeat) {
+        if (id) $(id).click();
+        else v.camera = Number(e.key) - 1;
+      }
+      return;
+    }
+    keys.add(alias[e.code] || e.code);
+  };
+  onkeyup = (e) => keys.delete(alias[e.code] || e.code);
+  $("view").onclick = () => (v.camera = (v.camera + 1) % 3);
+  $("park").onclick = () => {
+    stop();
+    v.park = !v.park;
+  };
+  $("cruise").onclick = () => {
+    v.park = false;
+    v.cruise = v.cruise ? 0 : Math.max(3, v.speed);
+    notify(
+      v.cruise
+        ? "Crucero · " + Math.round(v.cruise * 3.6) + " km/h"
+        : "Crucero desactivado",
+    );
+  };
+  $("worker").onclick = () => {
+    if (v.gps?.row) {
+      stop();
+      return;
+    }
+    notify(startRow(v, rig));
+  };
+  $("gps").onclick = () => {
+    if (v.gps) {
+      stop();
+      return;
+    }
+    const a = rig.rotation.y;
+    v.gps = { x: rig.position.x, z: rig.position.z, a };
+    v.park = false;
+    v.cruise = 4.5;
+    notify("GPS · Rumbo fijado · Girá para cancelar");
+  };
+  $("power").onclick = () => {
+    if (v.attached) v.power = !v.power;
+    else notify("Acoplá con E");
+  };
+  $("detach").onclick = () => {
+    v.attached = v.power = v.active = false;
+    notify("Implemento guardado · E para acoplar");
+  };
+  $("attach").onclick = () => {
+    v.attached = true;
+    notify("Implemento acoplado · V para bajar · B para encender");
+  };
+  $("active").onclick = () => {
+    if (v.attached) v.active = !v.active;
+    else notify("Acoplá con E");
+  };
+}
+export function poll(v) {
+  const pad = Array.from(navigator.getGamepads?.() || []).find(Boolean);
+  let analog = pad?.axes[0] || 0;
+  turn =
+    Number(keys.has("ArrowLeft")) -
+    Number(keys.has("ArrowRight")) -
+    (Math.abs(analog) > 0.12 ? analog : 0);
+  throttle = Number(keys.has("ArrowUp")) - Number(keys.has("ArrowDown"));
+  if (pad) {
+    throttle += (pad.buttons[7]?.value || 0) - (pad.buttons[6]?.value || 0);
+    if (pad.mapping !== "standard" && Math.abs(pad.axes[1]) > 0.12)
+      throttle -= pad.axes[1];
+    const ids = ["power", "park", "active", "view", "tool", "gps"];
+    ids.forEach((id, i) => {
+      if (pad.buttons[i]?.pressed && !buttons[i]) $(id).click();
+    });
+    buttons = pad.buttons.map((b) => b.pressed);
+  } else buttons = [];
+  if (throttle < 0 || (Math.abs(turn) > 0.1 && v.gps)) {
+    v.cruise = 0;
+    v.gps = null;
+  }
+}
+export function physics(v, rig, dt, wet) {
+  const p = rig.position,
+    a = rig.rotation.y,
+    s = Math.sin(a),
+    c = Math.cos(a);
+  v.wear = Math.min(1, v.wear + Math.abs(v.speed) * dt * 0.00028);
+  const mass = 1 + v.wear * 0.28 + v.load / 2100 + (v.attached ? 0.09 : 0);
+  const soil = surface(p.x, p.z),
+    mud = Math.max(wet, soil === 1 ? 1 : 0);
+  const slope = (altitude(p.x - s, p.z - c) - altitude(p.x + s, p.z + c)) / 2;
+  const speed = Math.abs(v.speed);
+  const max =
+    (v.active ? 6.5 : 11) * (v.fuel ? 1 : 0.15) * (1 - 0.27 * mud - 0.2 * soil);
+  let input = clamp(throttle, -1, 1),
+    steering = turn;
+  if (v.gps) steering = guide(v, p, a);
+  if (v.cruise && !input)
+    input = clamp((Math.min(max, v.cruise) - v.speed) * 1.6, 0, 1);
+  v.steer = damp(
+    v.steer,
+    (clamp(steering, -1, 1) * 0.65) / (1 + 0.012 * speed * speed),
+    7,
+    dt,
+  );
+  const ratio = speed / (input < 0 ? Math.min(max, 4) : max);
+  const torque = 3.9 * (1 - 0.52 * (ratio - 0.42) ** 2) * (1 - 0.38 * mud);
+  const drag =
+    0.47 + soil * 0.79 + mud * 0.41 + (v.active ? 0.58 : 0) + speed * 0.04;
+  let acceleration = (input * torque) / mass - 9.81 * slope;
+  v.braking = v.park || input * v.speed < 0;
+  if (v.braking || !input)
+    acceleration =
+      -Math.sign(v.speed) *
+      (v.park
+        ? 9
+        : v.braking
+          ? 6 / mass
+          : drag + 1.05 + Math.sign(v.speed) * slope * 6);
+  else if (ratio >= 1)
+    acceleration = -Math.sign(v.speed) * Math.max(0, (ratio - 1) * 8);
+  else acceleration -= Math.sign(v.speed) * drag * 0.55;
+  const old = v.speed;
+  v.speed += acceleration * dt;
+  if ((!input || v.braking) && old * v.speed <= 0) v.speed = 0;
+  v.accel = damp(v.accel, (v.speed - old) / dt, 8, dt);
+  rig.rotation.y += (Math.tan(v.steer) * v.speed * dt * (1 - 0.23 * mud)) / 2.8;
+  const x = p.x,
+    z = p.z;
+  rig.translateZ(-v.speed * dt);
+  if (
+    Math.abs(p.x) > 33 ||
+    Math.abs(p.z) > 33 ||
+    (p.x > 24.8 && p.z > 9 && p.z < 19) ||
+    (p.x < -14 && p.z < -21)
+  ) {
+    p.x = x;
+    p.z = z;
+    v.speed = 0;
+    v.gps = null;
+    v.cruise = 0;
+  }
+  p.y = altitude(p.x, p.z);
+  v.pitch = slope;
+  v.rough = soil;
+  v.mud = mud;
+  v.dirt = Math.min(
+    1,
+    v.dirt + speed * dt * (0.0007 + 0.007 * mud + 0.001 * soil),
+  );
+}

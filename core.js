@@ -100,3 +100,67 @@ export function halo(p, x, y, z, size, color) {
   p.add(s);
   return s;
 }
+
+// HDR sky/ground probe. Three converts the equirectangular map to a filtered radiance map.
+const width = 256,
+  height = 128,
+  pixels = new Float32Array(width * height * 4);
+for (let y = 0; y < height; y++)
+  for (let x = 0; x < width; x++) {
+    const h = y / height - 0.5,
+      sun = 9 * Math.exp(-((x - 88) ** 2 + (y - 77) ** 2) / 50);
+    const rgb =
+      h < 0
+        ? [0.17, 0.19, 0.09]
+        : [0.88 - h * 1.4 + sun, 0.91 - h + sun * 0.84, 1 + sun * 0.55];
+    pixels.set([...rgb, 1], 4 * (y * width + x));
+  }
+const env = new T.DataTexture(pixels, width, height, T.RGBAFormat, T.FloatType);
+env.mapping = T.EquirectangularReflectionMapping;
+env.needsUpdate = true;
+scene.environment = env;
+export function contact(parent, x, z, w, l) {
+  const patch = mesh(
+    parent,
+    new T.PlaneGeometry(w, l),
+    new T.MeshBasicMaterial({
+      map: glow,
+      color: 0x100900,
+      opacity: 0.76,
+      transparent: true,
+      depthWrite: false,
+    }),
+    x,
+    0.024,
+    z,
+  );
+  patch.rotation.x = -Math.PI / 2;
+  patch.castShadow = false;
+  return patch;
+}
+// Combine repeated fixed meshes within each moving assembly, keeping its own local coordinates.
+export function pack(parent) {
+  const sets = new Map();
+  for (const child of parent.children) {
+    if (child.isGroup) pack(child);
+    if (
+      child.geometry !== cube ||
+      child.isInstancedMesh ||
+      child.material.transparent
+    )
+      continue;
+    if (!sets.has(child.material)) sets.set(child.material, []);
+    sets.get(child.material).push(child);
+  }
+  for (const [material, parts] of sets) {
+    if (parts.length < 3) continue;
+    const merged = new T.InstancedMesh(cube, material, parts.length);
+    parts.forEach((m, i) => {
+      m.updateMatrix();
+      merged.setMatrixAt(i, m.matrix);
+      parent.remove(m);
+    });
+    merged.castShadow = merged.receiveShadow = true;
+    parent.add(merged);
+  }
+}

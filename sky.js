@@ -84,12 +84,23 @@ const night = new T.Color(0x081530),
   day = new T.Color(0x398bd9),
   warm = new T.Color(0xff9853),
   white = new T.Color(0xfff4df);
-export function light(hour, t, pos) {
+const moon = mesh(
+  scene,
+  new T.SphereGeometry(3, 20, 12),
+  new T.MeshBasicMaterial({ color: 0xdceaff, fog: false }),
+  0,
+  0,
+  0,
+);
+moon.castShadow = false;
+const lunar = new T.DirectionalLight(0x9ab8ff);
+scene.add(lunar, lunar.target);
+export function light(hour, t, pos, { wet, hail, wind, season, blend }) {
   let a = ((hour - 6) * Math.PI) / 12,
-    h = Math.sin(a),
+    h = Math.sin(a) + 0.13 * Math.sin(((season + blend) * Math.PI) / 2),
     d = T.MathUtils.smoothstep(h, -0.16, 0.32),
-    gold = Math.exp(-10 * h * h),
-    wet = T.MathUtils.smoothstep(Math.sin(a * 3), 0.72, 1);
+    gold = Math.exp(-10 * h * h);
+
   top.value
     .copy(night)
     .lerp(day, d)
@@ -102,10 +113,16 @@ export function light(hour, t, pos) {
   scene.fog.color.copy(edge.value);
   scene.fog.density = 0.008 + wet * 0.009;
   sky.position.copy(camera.position);
-  clouds.rotation.y = t * 0.006;
+  clouds.rotation.y += 0.00012 * wind;
   let dir = new T.Vector3(-Math.cos(a) * 0.55, h, -1.15).normalize();
   disc.position.copy(camera.position).addScaledVector(dir, 190);
   flare.position.copy(disc.position);
+  moon.position.copy(camera.position).addScaledVector(dir, -188);
+  lunar.position.copy(pos).addScaledVector(dir, -72);
+  lunar.target.position.copy(pos);
+  lunar.intensity = (1 - d) * 0.51 * (1 - wet * 0.6);
+  scene.environmentIntensity = 0.08 + d * (0.48 - 0.18 * wet);
+  rain.material.opacity = hail ? 0.84 : 0.44;
   flare.material.opacity = 1 - wet;
   disc.visible = wet < 0.8;
   sun.position.copy(pos).addScaledVector(dir, 70);
@@ -122,12 +139,14 @@ export function light(hour, t, pos) {
       place(
         rain,
         i,
-        pos.x + 12 * Math.sin(i * 37),
+        pos.x +
+          12 * Math.sin(i * 37) +
+          wind * ((t * 16 + i * 0.731) % 12) * 0.14,
         12 - ((t * 16 + i * 0.731) % 12),
         pos.z + 12 * Math.cos(i * 11),
-        0.012,
-        0.32,
-        0.012,
+        hail ? 0.064 : 0.012,
+        hail ? 0.064 : 0.32,
+        hail ? 0.064 : 0.012,
       );
   }
   rain.instanceMatrix.needsUpdate = true;

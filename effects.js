@@ -9,9 +9,9 @@ const dust = batch(
     depthWrite: false,
     opacity: 0.32,
   }),
-  100,
+  320,
 );
-const bits = batch(new T.BoxGeometry(0.05, 0.05, 0.13), mat(0xffcd4c), 220);
+const bits = batch(new T.BoxGeometry(0.05, 0.05, 0.13), mat(0xffcd4c), 320);
 const tracks = batch(
   new T.PlaneGeometry(0.57, 0.44).rotateX(-Math.PI / 2),
   new T.MeshBasicMaterial({
@@ -43,17 +43,47 @@ function spawn(p, kind) {
     (Math.random() - 0.5) * speed,
   );
 }
+import { altitude } from "./terrain.js";
+const smoke = batch(
+  new T.PlaneGeometry(),
+  new T.MeshBasicMaterial({
+    color: 0x423b36,
+    map: glow,
+    transparent: true,
+    depthWrite: false,
+    opacity: 0.34,
+    side: T.DoubleSide,
+  }),
+  320,
+);
+const splashes = batch(new T.IcosahedronGeometry(0.05, 0), mat(0x634123), 320);
 const point = new T.Vector3();
 export function effects(v, dt, wet, working) {
+  if (v.accel > 1 && Math.random() < dt * 21) {
+    rig.localToWorld(point.set(-1.02, 3.24, 2));
+    spawn(point, 4);
+  }
   distance += Math.abs(v.speed) * dt;
   if (distance > 0.33) {
     distance = 0;
     for (let s of [-1, 1]) {
       rig.localToWorld(point.set(s * 1.29, 0.041, 1.49));
-      place(tracks, mark, point.x, 0.041, point.z, 1, 1, 1, rig.rotation.y);
+      const weight = 1 + v.load / 1800 + v.mud * 0.42;
+      place(
+        tracks,
+        mark,
+        point.x,
+        altitude(point.x, point.z) + 0.042,
+        point.z,
+        weight,
+        1,
+        1 + Math.abs(v.speed) * 0.06,
+        rig.rotation.y,
+      );
+      if (v.mud > 0.3) for (let i = 0; i < 6; i++) spawn(point, 3);
       mark = (mark + 1) % 700;
       tracks.count = Math.min(700, tracks.count + 1);
-      if (wet < 0.3)
+      if (v.mud < 0.3)
         for (let i = 0; i < (working ? 5 : 1); i++) spawn(point, 0);
       if (working && v.tool === 0) {
         point.y = 1.2;
@@ -66,11 +96,11 @@ export function effects(v, dt, wet, working) {
     nozzle.getWorldPosition(point);
     for (let k = 0; k < 4; k++) spawn(point, 2);
   }
-  dust.count = bits.count = 0;
+  smoke.count = splashes.count = dust.count = bits.count = 0;
   for (let a of pool) {
     if (a.life <= 0) continue;
     a.life -= dt;
-    if (a.kind) a.vel.y -= 9.8 * dt;
+    if (a.kind && a.kind !== 4) a.vel.y -= 9.8 * dt;
     a.pos.addScaledVector(a.vel, dt);
     const { x, y, z } = a.pos;
     if (y < 0) {
@@ -78,8 +108,38 @@ export function effects(v, dt, wet, working) {
       continue;
     }
     let scale = 1.8 * Math.sin(a.life * 2.2);
-    if (a.kind) place(bits, bits.count++, x, y, z, 1, 1, 1, a.life * 8);
+    if (a.kind === 3) place(splashes, splashes.count++, x, y, z, 1, 1, 1);
+    else if (a.kind === 4)
+      place(smoke, smoke.count++, x, y, z, scale, scale, 1, rig.rotation.y);
+    else if (a.kind) place(bits, bits.count++, x, y, z, 1, 1, 1, a.life * 8);
     else place(dust, dust.count++, x, y, z, scale, scale, 1, rig.rotation.y);
   }
-  bits.instanceMatrix.needsUpdate = dust.instanceMatrix.needsUpdate = true;
+  smoke.instanceMatrix.needsUpdate =
+    splashes.instanceMatrix.needsUpdate =
+    bits.instanceMatrix.needsUpdate =
+    dust.instanceMatrix.needsUpdate =
+      true;
+}
+
+export function saveTracks() {
+  return {
+    mark,
+    matrices: Array.from(
+      tracks.instanceMatrix.array.subarray(0, tracks.count * 16),
+      (n) => Math.round(n * 1000) / 1000,
+    ),
+  };
+}
+export function readTracks(data) {
+  if (
+    !data ||
+    !Array.isArray(data.matrices) ||
+    data.matrices.length > 11200 ||
+    data.matrices.length % 16
+  )
+    return;
+  tracks.instanceMatrix.array.set(data.matrices);
+  tracks.count = data.matrices.length / 16;
+  mark = data.mark % 700;
+  tracks.instanceMatrix.needsUpdate = true;
 }
