@@ -158,20 +158,20 @@ const furrows = texture((g, n) => {
     g.fillRect(rand() * n, rand() * n, 2, 3);
   }
 },512);
-export const dry = mat(0xad7d48, 0.96, 0, {
+export const dry = mat(0x98663a, 0.9, 0, {
     map: grain,
     bumpMap: grain,
-    bumpScale: 0.16,
+    bumpScale: 0.24,
   }),
   plow = mat(0x593924, 0.53, 0, {
     map: furrows,
     bumpMap: furrows,
     bumpScale: 0.82,
   }),
-  seeded = mat(0x855830, 0.76, 0, {
+  seeded = mat(0x704623, 0.7, 0, {
     map: furrows,
     bumpMap: furrows,
-    bumpScale: 0.22,
+    bumpScale: 0.34,
   });
 const soil = [dry, plow, seeded].map((m) =>
   batch(new T.PlaneGeometry(2.005, 2.005).rotateX(-Math.PI / 2), m, 320),

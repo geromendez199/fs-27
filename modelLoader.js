@@ -51,6 +51,8 @@ function prepare(root, target = 1) {
   root.position.y -= after.min.y;
   root.traverse((node) => {
     if (!node.isMesh) return;
+    node.geometry.computeVertexNormals?.();
+    node.geometry.attributes.normal && (node.geometry.attributes.normal.needsUpdate = true);
     node.castShadow = true;
     node.receiveShadow = true;
     const materials = Array.isArray(node.material) ? node.material : [node.material];
@@ -59,6 +61,8 @@ function prepare(root, target = 1) {
       material.envMapIntensity = material.metalness > 0.2 ? 1.25 : 0.7;
       if (material.roughness === undefined) material.roughness = 0.8;
       if (material.metalness === undefined) material.metalness = 0;
+      material.flatShading = false;
+      material.needsUpdate = true;
     });
     const name = (node.name || "").toLowerCase();
     if (/wheel|tire|tyre|rueda|front|rear/.test(name)) node.userData.vehicleWheel = true;
@@ -95,22 +99,8 @@ export async function loadWorldAssets() {
     ["./models/boulder_01/boulder_01_1k.gltf", [-43, 0, 42], 2.8],
     ["./models/modular_chainlink_fence/modular_chainlink_fence_1k.gltf", [-44, 0, -8], 7],
     ["./models/covered_car/covered_car_1k.gltf", [43, 0, -47], 4.2],
-    ["./models/cc0-agri/combine_harvester.glb", [18, 0, 30], 6],
-    ["./models/cc0-agri/tractor_with_grain_cart.glb", [31, 0, 27], 7],
-    ["./models/cc0-agri/self_propelled_sprayer.glb", [-30, 0, 27], 7],
     ["./models/cc0-agri/machinery_shed_workshop.glb", [45, 0, -47], 12],
     ["./models/cc0-agri/grain_silo_battery.glb", [28, 0, -38], 10],
-    ["./models/cc0-agri/silo_bag.glb", [8, 0, 33], 5],
-    ["./models/extra-props/blue-pickup-truck.glb", [39, 0, 24], 4.6],
-    ["./models/extra-props/compact-pickup-truck.glb", [46, 0, 27], 4.4],
-    ["./models/extra-props/black-city-car.glb", [44, 0, -40], 3.6],
-    ["./models/extra-props/farmer-in-overalls.glb", [3, 0, 24], 1.9],
-    ["./models/extra-props/cow.glb", [-42, 0, 40], 1.8],
-    ["./models/extra-props/bull.glb", [-38, 0, 42], 1.9],
-    ["./models/extra-props/horse.glb", [-34, 0, 43], 1.6],
-    ["./models/extra-props/berkshire-pig.glb", [-39, 0, 47], 1.3],
-    ["./models/extra-props/dorper-sheep.glb", [-35, 0, 47], 1.25],
-    ["./models/extra-props/farm-chicken.glb", [-32, 0, 46], 0.7],
   ];
   document.documentElement.dataset.assets = "loading";
   const loaded = await Promise.allSettled(

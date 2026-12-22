@@ -131,9 +131,9 @@ export function light(hour, t, pos, { wet, hail, wind, season, blend }) {
   sun.target.position.copy(pos);
   sun.color.copy(white).lerp(warm, gold);
   sun.intensity = 3.1 * T.MathUtils.smoothstep(h, 0, 0.32) * (1 - 0.82 * wet);
-  ambient.intensity = 0.45 + d * 1.45;
+  ambient.intensity = 0.32 + d * 1.12;
   ambient.color.set(0x86aaff).lerp(white, d);
-  renderer.toneMappingExposure = 1.0;
+  renderer.toneMappingExposure = 0.92;
   rain.visible = wet > 0.28;
   if (rain.visible) {
     rain.count = Math.floor(wet * 450);

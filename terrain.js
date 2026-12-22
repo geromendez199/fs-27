@@ -16,7 +16,7 @@ for (let i = 0; i < pos.count; i++)
 slope.computeVertexNormals();
 const turf = grain.clone();
 turf.repeat.set(6, 12);
-export const groundMaterial = mat(0x819842, 0.98, 0, { map: turf });
+export const groundMaterial = mat(0x5f792f, 0.94, 0, { map: turf, bumpMap: grain, bumpScale: 0.22 });
 mesh(scene, slope, groundMaterial, 0, 0, 0);
 const stone = batch(
   new T.DodecahedronGeometry(1),
