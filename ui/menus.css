@@ -358,3 +358,12 @@ dialog .tabs {
     padding: 4px;
   }
 }
+#saved {
+  right: auto;
+  left: 50%;
+  transform: translateX(-50%);
+  bottom: max(2px, env(safe-area-inset-bottom));
+  padding: 1px 6px;
+  line-height: 12px;
+  font-size: 10px;
+}
