@@ -60,7 +60,10 @@ export function follow(v, rig, dt, t) {
   );
   rig.localToWorld(target);
   target.y +=
-    Math.sin(22 * t) * v.rough * Math.min(0.065, Math.abs(v.speed) * 0.012);
+    Math.sin(22 * t) *
+    (v.shake || 1) *
+    v.rough *
+    Math.min(0.065, Math.abs(v.speed) * 0.012);
   camera.lookAt(target);
 }
 

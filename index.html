@@ -29,7 +29,8 @@
       </aside>
       <section>
         <div>
-          <button id="view" aria-label="Cambiar cámara">◉</button
+          <button id="walk" title="Bajar o subir · Z">Pie</button
+          ><button id="view" aria-label="Cambiar cámara">◉</button
           ><button id="lamp" aria-label="Luces">☀</button>
         </div>
         <div>
@@ -77,7 +78,19 @@
       </div>
       <small id="feedback" role="status"></small>
       <div id="dealer" hidden></div>
+      <div id="network" hidden>
+        <p id="roomInfo"></p>
+        <button id="invite">Compartir mapa</button>
+        <p>
+          El anfitrión mantiene el mapa abierto. Cada jugador tiene su propia
+          cosechadora. Trabajen el mismo campo y vendan juntos en el silo.
+        </p>
+      </div>
       <div id="management">
+        <details>
+          <summary>Taller y diagnóstico</summary>
+          <div id="workshop"></div>
+        </details>
         <p id="summary"></p>
         <button id="loan"></button>
         <h3>Maquinaria</h3>
@@ -115,10 +128,10 @@
           detenete en el círculo amarillo. Cada día representa un mes.
         </p>
         <p>
-          P tienda · X freno · WASD o flechas · C crucero · G GPS · H ayudante
-          de una pasada norte/sur · Q desacoplar · E acoplar · R cambiar · V/F
-          altura · B o espacio encendido · L luces · Tab o 1/2/3 cámaras.
-          Arrastrá para rotar y usá la rueda para acercar.
+          Z bajar o subir · P tienda · X freno · WASD o flechas · C crucero · G
+          GPS · H ayudante de una pasada norte/sur · Q desacoplar · E acoplar ·
+          R cambiar · V/F altura · B o espacio encendido · L luces · Tab o 1/2/3
+          cámaras. Arrastrá para rotar y usá la rueda para acercar.
         </p>
         <small>Guardado automático en este dispositivo</small>
       </div>
@@ -128,6 +141,7 @@
         document.querySelector("#panel").textContent =
           "Se necesita WebGL 2. Usá una versión reciente de Safari.";
     </script>
+    <script src="vendor/peerjs.min.js"></script>
     <script type="module" src="main.js"></script>
   </body>
 </html>

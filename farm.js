@@ -1,5 +1,16 @@
+import { serviceCost } from "./mechanics.js";
 import { operations } from "./production.js";
-export const crops = ["Trigo", "Cebada", "Maíz", "Arroz"];
+export const crops = [
+  "Trigo",
+  "Cebada",
+  "Maíz",
+  "Arroz",
+  "Soja",
+  "Girasol",
+  "Sorgo",
+  "Alfalfa",
+  "Pasto",
+];
 export const modes = [
   { name: "Nuevo granjero", money: 4500, owned: true },
   { name: "Encargado de granja", money: 24000, owned: false },
@@ -9,7 +20,7 @@ export const modes = [
 export function price(v, crop = v.cargo) {
   return (
     Math.round(
-      [2, 1.8, 2.4, 3][crop] *
+      [2, 1.8, 2.4, 3, 2.6, 2.7, 1.7, 1.5, 1.2][crop] *
         (1 + 0.23 * Math.sin((v.day * Math.PI) / 6 + crop)) *
         (v.mode === 2 ? 0.75 : 1) *
         100,
@@ -40,7 +51,7 @@ export function initFarm(v, notify, save, close) {
       "Reparar · Desgaste " +
       Math.round(v.wear * 100) +
       " % · $" +
-      Math.ceil(v.wear * 250);
+      serviceCost(v);
     $("summary").textContent =
       modes[v.mode].name +
       " · Mes " +
@@ -83,10 +94,13 @@ export function initFarm(v, notify, save, close) {
     v.store = !v.store;
   });
   action("repair", () => {
-    const cost = Math.ceil(v.wear * 250);
+    const cost = serviceCost(v);
     if (v.money < cost) return "Saldo insuficiente";
     v.money -= cost;
     v.wear = 0;
+    v.battery = v.hydraulic = 100;
+    v.heat = 35;
+    v.stall = false;
     return "Máquina revisada";
   });
   action("wash", () => {

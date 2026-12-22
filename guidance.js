@@ -7,7 +7,7 @@ export function guide(v, p, heading) {
   const finished =
     g.row &&
     ((Math.cos(g.a) > 0 && p.z <= -23) || (Math.cos(g.a) < 0 && p.z >= 23));
-  if (Math.abs(p.x) > 31 || Math.abs(p.z) > 31 || full || finished) {
+  if (Math.abs(p.x) > 60 || Math.abs(p.z) > 60 || full || finished) {
     v.gps = null;
     v.cruise = 0;
     v.park = true;

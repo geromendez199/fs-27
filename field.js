@@ -1,3 +1,4 @@
+import { specs } from "./vehicleCatalog.js";
 import { parcel } from "./gameState.js";
 import {
   T,
@@ -24,9 +25,9 @@ for (let i = 0; i < 45; i++)
   place(
     hill,
     i,
-    112 * Math.sin(i),
+    141 * Math.sin(i),
     -6,
-    112 * Math.cos(i),
+    141 * Math.cos(i),
     35,
     13 + rand() * 24,
     38,
@@ -40,12 +41,12 @@ const trunks = batch(
 const leaves = batch(new T.IcosahedronGeometry(1, 0), mat(0xffffff), 720, true);
 for (let i = 0; i < 240; i++) {
   let a = rand() * 6.28,
-    r = 38 + rand() * 47,
+    r = 72 + rand() * 36,
     x = r * Math.cos(a),
     z = r * Math.sin(a),
     h = 2 + rand() * 3;
   if (Math.abs(x - 23) < 6) x += 12;
-  if (Math.abs(x) < 36 && Math.abs(z) < 36) z += Math.sign(z) * 16;
+  if (Math.abs(x) < 65 && Math.abs(z) < 65) z = Math.sign(z) * 68;
   place(trunks, i, x, 2, z, 1, 1, 1);
   for (let j = 0; j < 3; j++) {
     place(
@@ -208,9 +209,10 @@ const water = batch(
 const foliage = [0xb9db78, 0x94ba65, 0xff9036, 0xd0c6b5].map(
   (c) => new T.Color(c),
 );
-const palette = [0xffca52, 0xe8a134, 0xcbe680, 0xf2e09c].map(
-  (c) => new T.Color(c),
-);
+const palette = [
+  0xffca52, 0xe8a134, 0xcbe680, 0xf2e09c, 0xa7a448, 0xffb900, 0xcf7643,
+  0x499840, 0x759739,
+].map((c) => new T.Color(c));
 const changed = new Set(cells);
 export function refresh() {
   for (const c of cells) changed.add(c);
@@ -268,7 +270,13 @@ export function grow(
   ring.position.y = 4 + 0.25 * Math.sin(t * 2);
   for (let c of cells)
     if (c.state >= 2 && c.state < 5) {
-      c.age += dt * (hail ? 0.18 : 1 + wet) * (c.fed ? 1.65 : 1);
+      c.age +=
+        dt *
+        (hail ? 0.18 : 1 + wet) *
+        (c.fed ? 1.65 : 1) *
+        (c.weeds ? 0.67 : 1) *
+        (c.lime ? 1.18 : 1) *
+        (c.packed ? 0.82 : 1);
       if (c.age >= 9) {
         c.age = 0;
         c.state++;
@@ -282,16 +290,60 @@ export function surface(x, z) {
   const c = cells[Math.floor((z + 20) / 2) * 16 + Math.floor((x + 16) / 2)];
   return c.crop === 3 && c.state >= 2 ? 1 : c.state === 1 ? 0.65 : 0.18;
 }
-export function work(x, z, tool, room, v = { seed: 0, load: 0 }) {
+export function work(
+  x,
+  z,
+  tool,
+  room,
+  v = { seed: 0, load: 0 },
+  width = 4.5,
+  angle = 0,
+) {
   let count = 0;
   for (let c of cells) {
+    const dx = c.x - x,
+      dz = c.z - z;
     if (
-      Math.abs(c.x - x) > 2.25 ||
-      Math.hypot(c.x - x, c.z - z) >= 2.25 ||
-      (v.land && !v.land[parcel(c.x)]) ||
-      (tool === 3
-        ? c.state < 2 || c.state > 4 || c.fed || !v.fertilizer
-        : c.state !== [5, 0, 1][tool])
+      Math.abs(dx * Math.cos(angle) - dz * Math.sin(angle)) > width / 2 ||
+      Math.abs(dx * Math.sin(angle) + dz * Math.cos(angle)) > 1.25 ||
+      (v.land && !v.land[parcel(c.x)])
+    )
+      continue;
+    if (tool === 9) {
+      if (c.weeds || (c.state === 0 && !c.baled)) {
+        c.weeds = false;
+        c.baled = true;
+        c.packed = false;
+        count++;
+      }
+      continue;
+    }
+    if (tool === 3) {
+      const key =
+        v.treatment === "herb"
+          ? "weeds"
+          : v.treatment === "lime"
+            ? "lime"
+            : "fed";
+      const dose = v.current === "r4045" ? 0.75 : 1;
+      if (
+        c.state === 5 ||
+        v.fertilizer < dose ||
+        (key === "weeds" && !c.weeds) ||
+        (key !== "weeds" && c[key]) ||
+        (key === "fed" && c.state < 2)
+      )
+        continue;
+      v.fertilizer -= dose;
+      c[key] = key !== "weeds";
+      count++;
+      continue;
+    }
+    if (c.state !== [5, 0, 1][tool]) continue;
+    if (
+      !tool &&
+      specs[v.current]?.kind === "chop" &&
+      ![2, 6, 7, 8].includes(c.crop)
     )
       continue;
     if (!tool) {
@@ -299,22 +351,52 @@ export function work(x, z, tool, room, v = { seed: 0, load: 0 }) {
       if ((v.load || count) && v.cargo !== (c.crop || 0)) continue;
       v.cargo = c.crop || 0;
     }
-    if (tool === 3) {
-      v.fertilizer--;
-      c.fed = true;
-      count++;
-      continue;
-    }
     if (tool === 2) {
+      if ([5, 6].includes(v.tool) && ![2, 4, 5].includes(v.seed)) continue;
+      c.weeds = !v.coop && (c.x + c.z) % 6 === 0;
       if (v.seeds === 0) break;
       if (v.seeds) v.seeds--;
       c.crop = v.seed;
     }
     c.fed = false;
+    c.baled = false;
+    if (tool === 0) c.lime = false;
+    if (tool === 1) c.packed = false;
     c.state = [0, 1, 2][tool];
     c.age = 0;
     count++;
     changed.add(c);
   }
   return count;
+}
+export function applyPlots(encoded) {
+  if (!/^[A-p]{320}$/.test(encoded)) return;
+  cells.forEach((c, i) => {
+    const n = encoded.charCodeAt(i) - 65,
+      state = n % 6,
+      crop = Math.floor(n / 6) % 4;
+    if (c.state !== state || c.crop !== crop) {
+      c.state = state;
+      c.crop = crop;
+      c.age = 0;
+      changed.add(c);
+    }
+    c.fed = n >= 24;
+  });
+}
+
+export function compact(p, v) {
+  if (
+    v.coop ||
+    v.current === "quad" ||
+    v.dual ||
+    v.tool === 7 ||
+    v.tool === 8 ||
+    specs[v.current].kg < 7000 ||
+    Math.abs(p.x) >= 16 ||
+    Math.abs(p.z) >= 20
+  )
+    return;
+  const c = cells[Math.floor((p.z + 20) / 2) * 16 + Math.floor((p.x + 16) / 2)];
+  if (c.state < 5 && v.land[parcel(c.x)]) c.packed = true;
 }

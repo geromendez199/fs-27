@@ -1,3 +1,5 @@
+import { specs } from "../vehicleCatalog.js";
+import { maps } from "../rooms.js";
 import { avatars, paints } from "../gameState.js";
 import { read, list, importBackup, validName } from "../saveManager.js";
 import { catalog, quote, fees, transact } from "../shopSystem.js";
@@ -22,7 +24,7 @@ const modeInfo = [
   "Solo $950. Mayor consumo y desgaste, precios de venta más bajos.",
   "Equipo y capital para experimentar sin apuro.",
 ];
-export function menus({ start, load, settings, apply }) {
+export function menus({ start, load, settings, apply, join }) {
   const home = $("home"),
     panel = $("panel");
   let saves = [];
@@ -50,8 +52,43 @@ export function menus({ start, load, settings, apply }) {
     panel.append(
       button("Nueva partida", wizard, saves.length ? "" : "primary"),
       button("Cargar partida", library),
+      button("Cooperativo · 2 jugadores", lobby),
       button("Ajustes", preferences),
     );
+  }
+  function lobby() {
+    show("Mapas públicos");
+    const status = node(
+      "p",
+      "Dos plazas por mapa. La primera persona aloja la sesión y la segunda se une. Sin guardado. WebRTC comparte datos de conexión con el otro jugador.",
+    );
+    const grid = node("div", "", "rooms");
+    let pending;
+    panel.querySelector("button").onclick = () => {
+      pending?.close();
+      main();
+    };
+    panel.append(status, grid);
+    const invite = Number(location.hash.split("mapa=")[1]);
+    for (const m of [...maps].sort(
+      (a, b) => Number(b.id === invite) - Number(a.id === invite),
+    )) {
+      const b = button(
+        m.id + " · " + m.name,
+        () => {
+          if (pending) return;
+          status.textContent = "Conectando a " + m.name + "…";
+          home.scrollTop = 0;
+          pending = join(m, (msg) => {
+            status.textContent = msg;
+            pending = null;
+          });
+        },
+        m.id === invite ? "primary" : "",
+      );
+      b.append(node("small", m.label + " · " + seasons[Math.floor(m.day / 3)]));
+      grid.append(b);
+    }
   }
   function wizard() {
     show("Nueva partida");
@@ -171,6 +208,7 @@ export function menus({ start, load, settings, apply }) {
     }
   }
   main();
+  if (/^#mapa=\d+$/.test(location.hash)) lobby();
   return main;
 }
 export function clock(hour) {
@@ -191,12 +229,17 @@ export function download(id) {
 export function dealer(v, rig, save, refresh) {
   const panel = $("dealer");
   let tab = "Vehículos",
-    paint = paints[0];
+    paint = "";
   function render(msg = "") {
     panel.replaceChildren();
     const tabs = node("div", "", "tabs");
     for (const key of [
       "Vehículos",
+      "Camionetas",
+      "Tractores",
+      "Autopropulsadas",
+      "Usados",
+      "Especializados",
       "Implementos",
       "Insumos",
       "Campos",
@@ -227,8 +270,30 @@ export function dealer(v, rig, save, refresh) {
       tabs,
       status,
     );
-    if (tab === "Vehículos") {
+    if (
+      [
+        "Vehículos",
+        "Camionetas",
+        "Tractores",
+        "Autopropulsadas",
+        "Usados",
+      ].includes(tab)
+    ) {
+      panel.append(
+        node("small", "Valores de juego estimados · Pintura a elección"),
+      );
+
       const colors = node("div", "", "tabs");
+      colors.append(
+        button(
+          "Original",
+          () => {
+            paint = "";
+            render();
+          },
+          !paint ? "chosen" : "",
+        ),
+      );
       paints.forEach((color, i) => {
         const b = button(
           ["Rojo", "Verde", "Azul", "Ocre"][i],
@@ -259,7 +324,11 @@ export function dealer(v, rig, save, refresh) {
       );
     const own = tab === "Mis vehículos";
     const items = catalog.filter((i) =>
-      own ? v.assets[i.id] : i.group === tab,
+      own
+        ? v.assets[i.id]
+        : tab === "Usados"
+          ? specs[i.id]?.kind === "tractor" && i.cost <= 4400 && !v.assets[i.id]
+          : i.group === tab,
     );
     if (!items.length) panel.append(node("p", "Todavía no tenés equipos."));
     for (const item of items) {
@@ -277,13 +346,19 @@ export function dealer(v, rig, save, refresh) {
         node("b", name + (v.current === id ? " · Activo" : "")),
         node("p", detail),
       );
-      if (asset) {
+      if (tab === "Usados") {
+        card.append(
+          button(
+            "Usado · 48 % desgaste · " + money(q.buy * 0.48),
+            () => run("used"),
+            "primary",
+          ),
+        );
+      } else if (asset) {
         if (asset.rent)
           card.append(node("p", "Alquiler · " + money(asset.rent) + "/día"));
         card.append(
-          button(group === "Vehículos" ? "Conducir" : "Acoplar", () =>
-            run("use"),
-          ),
+          button(specs[id] ? "Conducir" : "Acoplar", () => run("use")),
           button(asset.rent ? "Devolver" : "Vender " + money(q.sell), () =>
             run("sell"),
           ),
@@ -294,7 +369,7 @@ export function dealer(v, rig, save, refresh) {
         card.append(
           button("Comprar " + money(q.buy), () => run("buy"), "primary"),
         );
-        if (["Vehículos", "Implementos"].includes(group))
+        if (specs[id] || ["Implementos", "Especializados"].includes(group))
           card.append(
             button(
               "Alquilar " + money(q.initial) + " + " + money(q.daily) + "/día",

@@ -28,9 +28,9 @@ for (let i = 0; i < 120; i++) {
   place(
     stone,
     i,
-    39 * Math.cos(i),
+    88 * Math.cos(i),
     0,
-    39 * Math.sin(i),
+    88 * Math.sin(i),
     s,
     s * 0.67,
     s * 1.2,

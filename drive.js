@@ -1,3 +1,6 @@
+import { mechanics } from "./mechanics.js";
+import { specs } from "./vehicleCatalog.js";
+import { blocked } from "./countryside.js";
 import { compatible } from "./gameState.js";
 import { equip } from "./shopSystem.js";
 import { guide, startRow } from "./guidance.js";
@@ -11,6 +14,7 @@ const actions = {
   KeyG: "gps",
   KeyX: "park",
   KeyP: "shop",
+  KeyZ: "walk",
   Escape: "menu",
   KeyB: "power",
   Space: "power",
@@ -56,7 +60,21 @@ export function setup(v, rig, notify, dialog) {
   }
   onkeydown = (e) => {
     if (dialog.open || !document.getElementById("home").hidden) return;
-    if (!v.current && !["KeyP", "Escape"].includes(e.code)) return;
+    if (
+      !v.current &&
+      !v.walking &&
+      !["KeyP", "Escape", "KeyZ"].includes(e.code)
+    )
+      return;
+    if (
+      v.walking &&
+      e.code !== "KeyZ" &&
+      e.code !== "Escape" &&
+      e.code !== "KeyP"
+    ) {
+      keys.add(alias[e.code] || e.code);
+      return;
+    }
     let id = actions[e.code];
     if (id || /^Digit[123]$/.test(e.code)) {
       e.preventDefault();
@@ -84,6 +102,7 @@ export function setup(v, rig, notify, dialog) {
     );
   };
   $("worker").onclick = () => {
+    if (v.current === "pauny") return notify("Sin módulo de guiado de fábrica");
     if (v.gps?.row) {
       stop();
       return;
@@ -91,6 +110,7 @@ export function setup(v, rig, notify, dialog) {
     notify(startRow(v, rig));
   };
   $("gps").onclick = () => {
+    if (v.current === "pauny") return notify("Sin módulo de guiado de fábrica");
     if (v.gps) {
       stop();
       return;
@@ -106,6 +126,8 @@ export function setup(v, rig, notify, dialog) {
     else notify("Acoplá con E");
   };
   $("detach").onclick = () => {
+    if (v.load && [4, 7, 8].includes(v.tool))
+      return notify("Vaciá primero la tolva");
     v.attached = v.power = v.active = false;
     notify("Implemento guardado · E para acoplar");
   };
@@ -117,6 +139,10 @@ export function setup(v, rig, notify, dialog) {
     notify("Implemento acoplado · V para bajar · B para encender");
   };
   $("active").onclick = () => {
+    if (v.attached && v.current === "f8000" && v.hydraulic < 80) {
+      v.delay = 3 * (1 - v.hydraulic / 100);
+      return;
+    }
     if (v.attached) v.active = !v.active;
     else notify("Acoplá con E");
   };
@@ -134,9 +160,10 @@ export function poll(v, sensitivity = 100) {
     if (pad.mapping !== "standard" && Math.abs(pad.axes[1]) > 0.12)
       throttle -= pad.axes[1];
     const ids = ["power", "park", "active", "view", "tool", "gps"];
-    ids.forEach((id, i) => {
-      if (pad.buttons[i]?.pressed && !buttons[i]) $(id).click();
-    });
+    if (!v.walking)
+      ids.forEach((id, i) => {
+        if (pad.buttons[i]?.pressed && !buttons[i]) $(id).click();
+      });
     buttons = pad.buttons.map((b) => b.pressed);
   } else buttons = [];
   sensitivityFactor = sensitivity / 100;
@@ -151,19 +178,19 @@ export function physics(v, rig, dt, wet) {
     a = rig.rotation.y,
     s = Math.sin(a),
     c = Math.cos(a);
-  v.wear = Math.min(
-    1,
-    v.wear + Math.abs(v.speed) * dt * (v.mode === 2 ? 0.00046 : 0.00028),
-  );
   const mass = 1 + v.wear * 0.28 + v.load / 2100 + (v.attached ? 0.09 : 0);
   const soil = surface(p.x, p.z),
     mud = Math.max(wet, soil === 1 ? 1 : 0);
   const slope = (altitude(p.x - s, p.z - c) - altitude(p.x + s, p.z + c)) / 2;
   const speed = Math.abs(v.speed);
-  const max =
-    (v.active ? 6.5 : v.current === "tractor" ? 13 : 11) *
-    (v.fuel ? 1 : 0.15) *
-    (1 - 0.27 * mud - 0.2 * soil);
+  const { force, top, slide } = mechanics(
+    v,
+    dt,
+    throttle || v.cruise,
+    mud,
+    soil,
+  );
+  const max = Math.max(0.1, top * (v.fuel ? 1 : 0.15));
   let input = clamp(throttle, -1, 1),
     steering = turn;
   if (v.gps) steering = guide(v, p, a);
@@ -177,11 +204,11 @@ export function physics(v, rig, dt, wet) {
     dt,
   );
   const ratio = speed / (input < 0 ? Math.min(max, 4) : max);
-  const torque = 3.9 * (1 - 0.52 * (ratio - 0.42) ** 2) * (1 - 0.38 * mud);
+  const torque = force * (1 - 0.52 * (ratio - 0.42) ** 2) * (1 - 0.46 * slide);
   const drag =
     0.47 + soil * 0.79 + mud * 0.41 + (v.active ? 0.58 : 0) + speed * 0.04;
   let acceleration = (input * torque) / mass - 9.81 * slope;
-  v.braking = v.park || input * v.speed < 0;
+  v.braking = v.off || v.park || input * v.speed < 0;
   if (v.braking || !input)
     acceleration =
       -Math.sign(v.speed) *
@@ -194,19 +221,17 @@ export function physics(v, rig, dt, wet) {
     acceleration = -Math.sign(v.speed) * Math.max(0, (ratio - 1) * 8);
   else acceleration -= Math.sign(v.speed) * drag * 0.55;
   const old = v.speed;
+  if (v.current === "fendt" && !v.braking && input)
+    acceleration = damp(v.accel, acceleration, 5, dt);
   v.speed += acceleration * dt;
   if ((!input || v.braking) && old * v.speed <= 0) v.speed = 0;
   v.accel = damp(v.accel, (v.speed - old) / dt, 8, dt);
-  rig.rotation.y += (Math.tan(v.steer) * v.speed * dt * (1 - 0.23 * mud)) / 2.8;
+  rig.rotation.y +=
+    (Math.tan(v.steer) * v.speed * dt * (1 - 0.3 * slide)) / 2.8;
   const x = p.x,
     z = p.z;
   rig.translateZ(-v.speed * dt);
-  if (
-    Math.abs(p.x) > 33 ||
-    Math.abs(p.z) > 33 ||
-    (p.x > 24.8 && p.z > 9 && p.z < 19) ||
-    (p.x < -14 && p.z < -21)
-  ) {
+  if (blocked(p.x, p.z)) {
     p.x = x;
     p.z = z;
     v.speed = 0;
@@ -221,4 +246,8 @@ export function physics(v, rig, dt, wet) {
     1,
     v.dirt + speed * dt * (0.0007 + 0.007 * mud + 0.001 * soil),
   );
+}
+
+export function footInput() {
+  return [throttle, turn];
 }

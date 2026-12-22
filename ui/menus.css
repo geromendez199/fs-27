@@ -367,3 +367,50 @@ dialog .tabs {
   line-height: 12px;
   font-size: 10px;
 }
+.rooms {
+  display: grid;
+  grid-template-columns: repeat(2, 1fr);
+  gap: 8px;
+}
+.rooms button {
+  padding: 15px 8px;
+  text-align: left;
+}
+.rooms small {
+  display: block;
+  margin-top: 6px;
+  color: inherit;
+  font-weight: 400;
+  opacity: 0.78;
+}
+#workshop button {
+  margin: 3px;
+}
+#hud.foot section button:not(#walk),
+#hud.foot article,
+#hud.foot #shop,
+#hud.online #shop,
+dialog.online #pauseBar button:not(#exit),
+dialog.online #management,
+dialog.online #dealer {
+  display: none;
+}
+#walk {
+  font-size: 12px;
+}
+#hud.foot section {
+  flex-direction: row;
+}
+#hud.foot footer {
+  display: flex;
+  justify-content: space-between;
+}
+@media (max-height: 540px) {
+  section button {
+    min-height: 30px;
+    min-width: 30px;
+  }
+  section div {
+    display: flex;
+  }
+}

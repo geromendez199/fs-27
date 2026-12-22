@@ -1,3 +1,15 @@
+import { openRoom, roomLink } from "./rooms.js";
+import { session, sync } from "./coop.js";
+import { player, walk, toggleWalk } from "./people.js";
+import { renderFleet } from "./fleetArt.js";
+import { layout, spin } from "./countryside.js";
+import { specs, toolsDB, operation } from "./vehicleCatalog.js";
+import { workshop } from "./workshop.js";
+import { perform, transfer } from "./harvest.js";
+import { diagnostic } from "./mechanics.js";
+import { compact } from "./field.js";
+let room = null,
+  net = null;
 import { resetCamera } from "./camera.js";
 import { pack, T, renderer, scene, camera, resize } from "./core.js";
 import { light } from "./sky.js";
@@ -50,7 +62,7 @@ function notify(msg) {
   hint = t + 4;
 }
 function save() {
-  if (!slot) return false;
+  if (!slot || room) return false;
   try {
     write(slot, capture(v, cells, rig, saveTracks()));
     saved = true;
@@ -73,18 +85,49 @@ document.addEventListener("visibilitychange", () => {
 setInterval(() => {
   if (slot && !dialog.open && !document.hidden) save();
 }, 20000);
-function launch(id) {
-  const data = read(id);
+function launch(id, data = read(id)) {
   enableAudio();
   for (const k of Object.keys(v)) delete v[k];
   Object.assign(v, data.v);
+  const walking = v.walking;
+  v.bales ??= [];
+  v.bags ??= [];
+  layout(room?.map.id || 0);
   const current = v.current;
   v.current = "";
   activate(v, rig, current);
   resetCamera();
+  if (walking && v.pedestrian) {
+    v.walking = true;
+    const [x, z, a] = v.pedestrian;
+    player.root.position.set(x, 0, z);
+    player.root.rotation.y = a;
+  }
   readTracks(data.tracks);
-  data.field.forEach(([state, age, crop, fed], i) =>
-    Object.assign(cells[i], { state, age, crop, fed }),
+  data.field.forEach(
+    (
+      [
+        state,
+        age,
+        crop,
+        fed,
+        baled = false,
+        weeds = false,
+        lime = false,
+        packed = false,
+      ],
+      i,
+    ) =>
+      Object.assign(cells[i], {
+        state,
+        age,
+        crop,
+        fed,
+        baled,
+        weeds,
+        lime,
+        packed,
+      }),
   );
   refresh();
   slot = id;
@@ -95,6 +138,9 @@ function launch(id) {
   frames = 0;
   $("home").hidden = true;
   $("hud").hidden = false;
+  for (const elm of [dialog, $("hud")]) elm.classList.toggle("online", !!room);
+  $("network").hidden = !room;
+  $("walk").textContent = v.walking ? "Subir" : "Pie";
   $("feedback").textContent = "";
   $("farmName").textContent = v.profile.farm;
   $("farmName").title = v.profile.player;
@@ -106,7 +152,7 @@ function launch(id) {
     " · " +
     avatars[v.profile.avatar][0];
   save();
-  if (!v.current) openPanel(true);
+  if (!v.current && !v.walking) openPanel(true);
   else if (v.mode === 0)
     notify("Cosechá el trigo dorado y descargá en el silo amarillo");
 }
@@ -114,6 +160,29 @@ const home = menus({
   settings,
   apply,
   load: launch,
+  join(map, error) {
+    return openRoom(map, {
+      ready(connection) {
+        room = connection;
+        launch("online", session(room));
+        net = sync(room, v);
+      },
+      receive(data) {
+        net?.receive(data);
+      },
+      count(n) {
+        if (n === 1) net?.clear();
+        $("roomInfo").textContent = map.name + " · " + n + "/2";
+        $("farmName").textContent = n + "/2 · " + map.name;
+      },
+      error(message) {
+        if (room) {
+          leave();
+          alert(message);
+        } else error(message);
+      },
+    });
+  },
   start(profile, mode) {
     try {
       const state = newFarm(profile, mode);
@@ -138,13 +207,13 @@ function select(i) {
       "Sembrá sobre surcos oscuros",
       "Aplicá fertilizante durante el crecimiento",
       "Cargá el remolque desde Gestión junto al silo",
-    ][i],
+    ][i] || toolsDB[i].trait,
   );
   if (dialog.open) dialog.close();
 }
 $("tool").onclick = () => {
-  for (let step = 1; step <= 5; step++) {
-    const i = (v.tool + step) % 5;
+  for (let step = 1; step <= toolsDB.length; step++) {
+    const i = (v.tool + step) % toolsDB.length;
     if (compatible(v, i)) return select(i);
   }
   openPanel(true);
@@ -154,7 +223,9 @@ Array.from($("tools").children).forEach(
 );
 $("lamp").onclick = () => (v.lights = !v.lights);
 const updateFarm = initFarm(v, notify, save, () => dialog.close());
+const drawWorkshop = workshop(v, p, save);
 function update() {
+  drawWorkshop();
   updateFarm();
   $("summary").textContent +=
     " · " + v.seeds + " semillas · " + v.fertilizer + " fertilizante";
@@ -164,13 +235,16 @@ function update() {
   for (const id of ["buy", "wash", "repair", "detach", "attach"])
     $(id).disabled = !v.current;
   $("buy").textContent = "Tolva +300 kg · $600";
-  $("transfer").hidden = !v.attached || v.tool !== 4;
+  $("transfer").hidden = !v.attached || operation(v) !== 4;
 }
 const shop = dealer(v, rig, save, () => {
   resetCamera();
   update();
 });
 function openPanel(store) {
+  if (room) store = false;
+  if (v.walking && store && v.current)
+    return notify("Subí a una máquina para abrir la tienda");
   engine(0, 0);
   dialog.dispatchEvent(new Event("pausegame"));
   $("management").hidden = store;
@@ -187,14 +261,39 @@ $("manual").onclick = () => {
 $("export").onclick = () => {
   if (save()) download(slot);
 };
-$("exit").onclick = () => {
-  if (!save() && !confirm("No se pudo guardar. ¿Salir sin guardar?")) return;
+function leave() {
+  room?.close();
+  net = room = null;
   slot = "";
+  player.root.visible = false;
+  renderFleet({ fleet: {} }, rig, 0, null);
   dialog.close();
   $("hud").hidden = true;
   rig.visible = true;
   home();
+}
+$("invite").onclick = async () => {
+  const url = roomLink(room.map.id);
+  try {
+    if (navigator.share) await navigator.share({ url });
+    else {
+      await navigator.clipboard.writeText(url);
+      $("feedback").textContent = "Enlace copiado";
+    }
+  } catch (e) {
+    if (e.name !== "AbortError") prompt("Copiá el enlace", url);
+  }
 };
+$("walk").onclick = () => {
+  toggleWalk(v, rig, notify);
+  $("walk").textContent = v.walking ? "Subir" : "Pie";
+};
+$("exit").onclick = () => {
+  if (!room && !save() && !confirm("No se pudo guardar. ¿Salir sin guardar?"))
+    return;
+  leave();
+};
+window.addEventListener("pagehide", () => room?.close());
 $("menu").onclick = $("manage").onclick = () => openPanel(false);
 $("shop").onclick = $("storeTab").onclick = () => openPanel(true);
 $("close").onclick = () => dialog.close();
@@ -213,8 +312,9 @@ $("transfer").onclick = () => {
       "Detenete en el silo con la tolva vacía.");
   const i = v.stock.findIndex((n) => n > 0);
   if (i === -1) return ($("feedback").textContent = "Silo vacío");
+  v.chopped = false;
   v.cargo = i;
-  v.load = Math.min(600, v.stock[i]);
+  v.load = Math.min(v.capacity, v.stock[i]);
   v.stock[i] -= v.load;
   v.hold = true;
   update();
@@ -236,30 +336,18 @@ setup(v, rig, notify, dialog);
 onresize = () => resize(quality);
 function drive(dt, wet) {
   physics(v, rig, dt, wet);
-  v.fuel = Math.max(
-    0,
-    v.fuel - Math.abs(v.speed) * dt * (v.mode === 2 ? 0.055 : 0.034),
-  );
+  if (room && !room.hosting) return;
+  if (Math.abs(v.speed) > 0.1) compact(p, v);
+  if (!room) transfer(v, p, dt);
   if (
     v.owned &&
     v.power &&
     v.attached &&
     v.active &&
-    Math.abs(v.speed) > 0.05
-  ) {
-    let offset = v.tool ? 3 : -3;
-    let n = work(
-      p.x + Math.sin(rig.rotation.y) * offset,
-      p.z + Math.cos(rig.rotation.y) * offset,
-      v.tool,
-      v.capacity - v.load,
-      v,
-    );
-    if (n) {
-      working = t + 0.45;
-      if (!v.tool) v.load += 10 * n;
-    }
-  }
+    Math.abs(v.speed) > 0.05 &&
+    perform(v, p, rig.rotation.y)
+  )
+    working = t + 0.45;
   if (Math.hypot(p.x - 23, p.z - 14) > 4.5) v.hold = false;
   v.selling =
     !v.hold &&
@@ -268,7 +356,8 @@ function drive(dt, wet) {
     Math.abs(v.speed) < 0.2;
   if (v.selling) {
     let amount = Math.min(v.load, dt * 110);
-    if (v.store) v.stock[v.cargo] += amount;
+    if (v.chopped) v.goods.silage = (v.goods.silage || 0) + amount;
+    else if (v.store) v.stock[v.cargo] += amount;
     else v.money += amount * price(v);
     v.load -= amount;
     if (!v.load) v.stock[v.cargo] = Math.round(v.stock[v.cargo] * 1000) / 1000;
@@ -281,7 +370,9 @@ function drive(dt, wet) {
   }
 }
 function hud({ wet, hail, season }) {
-  $("hud").classList.toggle("idle", !v.current);
+  $("hud").classList.toggle("idle", !v.current && !v.walking);
+  $("hud").classList.toggle("foot", !!v.walking);
+  $("walk").textContent = v.walking ? "Subir" : "Pie";
   $("season").textContent = seasons[season].slice(0, 3);
   $("state").textContent =
     (v.park ? "X · " : "") +
@@ -292,7 +383,8 @@ function hud({ wet, hail, season }) {
   for (let id of ["power", "cruise", "gps", "park"])
     $(id).classList.toggle("on", !!v[id]);
   $("worker").classList.toggle("on", !!v.gps?.row);
-  $("crop").textContent = crops[v.load ? v.cargo : v.seed];
+  $("crop").textContent =
+    v.load && v.chopped ? "Silaje" : crops[v.load ? v.cargo : v.seed];
 
   let mins = Math.floor(v.hour * 60);
   $("weather").textContent =
@@ -315,7 +407,9 @@ function hud({ wet, hail, season }) {
   $("fuel").textContent = "F " + Math.ceil(v.fuel) + "%";
   $("load").textContent = Math.ceil(v.load) + " / " + v.capacity + " kg";
   document.querySelector("progress").value = v.load / v.capacity;
-  $("tool").textContent = v.attached ? tools[v.tool] + " ↻" : "Equipo ↻";
+  $("tool").textContent = v.attached
+    ? (tools[v.tool] || toolsDB[v.tool].model.slice(0, 10)) + " ↻"
+    : "Equipo ↻";
   $("active").textContent = v.active ? "Subir" : "Bajar";
   $("active").classList.toggle("on", v.active);
   $("lamp").classList.toggle("on", v.lights);
@@ -339,8 +433,16 @@ function hud({ wet, hail, season }) {
                   : !v.fuel
                     ? "Reserva · Repostá en Tienda"
                     : "";
+  const fault = diagnostic(v);
+  if (fault && !v.walking && t > hint) $("note").textContent = fault;
+  if (v.walking && t > hint)
+    $("note").textContent = "Z · Subir junto a una máquina";
+  const actor = v.walking ? player.root : rig;
   map.fillStyle = "#344c38";
   map.fillRect(0, 0, 216, 216);
+  map.save();
+  map.translate(54, 54);
+  map.scale(0.5, 0.5);
   for (let c of cells) {
     map.fillStyle = [
       "#ad8358",
@@ -376,9 +478,19 @@ function hud({ wet, hail, season }) {
     map.stroke();
     map.strokeStyle = "#111";
   }
+  map.restore();
+  for (const [id, m] of Object.entries(v.fleet))
+    if (id !== v.current || v.walking) {
+      map.fillStyle = "#a1ceff";
+      map.fillRect(104 + m.position[0] * 1.5, 104 + m.position[2] * 1.5, 8, 8);
+    }
+  if (net?.other) {
+    map.fillStyle = "#ff7358";
+    map.fillRect(103 + net.other.x * 1.5, 103 + net.other.z * 1.5, 10, 10);
+  }
   map.save();
-  map.translate(108 + p.x * 3, 108 + p.z * 3);
-  map.rotate(-rig.rotation.y);
+  map.translate(108 + actor.position.x * 1.5, 108 + actor.position.z * 1.5);
+  map.rotate(-actor.rotation.y);
   map.fillStyle = "white";
   map.beginPath();
   map.moveTo(0, -12);
@@ -432,20 +544,26 @@ function frame(now) {
     if (camera.view?.enabled) camera.clearViewOffset();
   } else if (!dialog.open && !document.hidden) {
     t += dt;
-    tick(dt / 15);
+    if (!room || room.hosting) tick(dt / 15);
     const weather = climate(v);
     v.moisture = T.MathUtils.damp(v.moisture, weather.wet, 0.08, dt);
-    rig.visible = !!v.current;
-    engine(v.current ? settings.volume : 0, v.speed);
-    if (v.current) poll(v, settings.sensitivity);
+    rig.visible = specs[v.current]?.kind === "combine";
+    engine(v.current && !v.walking ? settings.volume : 0, v.speed);
+    if (v.current || v.walking) poll(v, settings.sensitivity);
     accumulator += dt;
     while (accumulator >= 1 / 60) {
-      if (v.current) drive(1 / 60, Math.max(weather.wet, v.moisture));
+      if (v.current && !v.walking)
+        drive(1 / 60, Math.max(weather.wet, v.moisture));
       accumulator -= 1 / 60;
     }
     animate(v, dt, t);
+    if (v.walking) walk(v, dt);
+    else player.root.visible = false;
+    renderFleet(v, rig, dt, net?.other);
+    net?.send(now, v.walking ? player.root : null);
+    spin(dt, weather.wind);
     let { wet } = light(v.hour, t, p, weather);
-    grow(dt, t, Math.max(wet, v.moisture), weather);
+    grow(room && !room.hosting ? 0 : dt, t, Math.max(wet, v.moisture), weather);
     effects(v, dt, wet, t < working);
     if (frames % 5 === 0) hud(weather);
     renderer.render(scene, camera);

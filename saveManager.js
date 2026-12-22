@@ -1,3 +1,5 @@
+import { specs, builtin } from "./vehicleCatalog.js";
+import { condition } from "./gameState.js";
 import {
   newFarm,
   machine,
@@ -29,6 +31,8 @@ export function validName(s) {
 export function validate(data) {
   if (!data || data.version !== 3 || !data.v) fail();
   const { v, field, tracks } = data;
+  if (v.stock?.length === 4 && Array.isArray(v.stock))
+    v.stock.push(0, 0, 0, 0, 0);
   if (
     !num(data.date, 8640000000000000) ||
     !["owned", "debt", "store"].every((k) => typeof v[k] === "boolean") ||
@@ -41,8 +45,8 @@ export function validate(data) {
     !index(v.day, 1e7) ||
     !num(v.moisture, 1) ||
     !index(v.camera, 2) ||
-    !index(v.seed, 3) ||
-    !vector(v.stock, 4) ||
+    !index(v.seed, 8) ||
+    !vector(v.stock, 9) ||
     !v.stock.every((n) => n >= 0) ||
     ![v.flour, v.seeds, v.fertilizer].every((n) => num(n)) ||
     !Array.isArray(v.land) ||
@@ -75,18 +79,20 @@ export function validate(data) {
       !machines.includes(id) ||
       !v.assets[id] ||
       !vector(m.position, 3) ||
-      m.position.some((n) => Math.abs(n) > 34) ||
+      m.position.some((n) => Math.abs(n) > 64) ||
       !num(m.angle, 1e7, -1e7) ||
-      !paints.includes(m.paint) ||
+      (!paints.includes(m.paint) && m.paint !== specs[id].paint) ||
       !num(m.fuel, 100) ||
       !num(m.wear, 1) ||
       !num(m.dirt, 1) ||
       !num(m.capacity) ||
       !m.capacity ||
       !num(m.load, m.capacity) ||
-      !index(m.cargo, 3) ||
-      !index(m.tool, 4) ||
-      (m.attached && !v.assets[implementsList[m.tool]]) ||
+      !index(m.cargo, 8) ||
+      !index(m.tool, implementsList.length - 1) ||
+      (m.attached &&
+        builtin(id) !== m.tool &&
+        !v.assets[implementsList[m.tool]]) ||
       !["active", "attached", "power", "lights"].every(
         (k) => typeof m[k] === "boolean",
       )
@@ -101,7 +107,7 @@ export function validate(data) {
         Array.isArray(c) &&
         index(c[0], 5) &&
         num(c[1], 10) &&
-        index(c[2], 3) &&
+        index(c[2], 8) &&
         typeof c[3] === "boolean",
     )
   )
@@ -115,10 +121,32 @@ export function validate(data) {
     !vector(tracks.matrices, tracks.matrices.length)
   )
     fail();
+  for (const m of Object.values(v.fleet)) {
+    for (const [k, d] of Object.entries(condition)) {
+      if (m[k] === undefined) m[k] = d;
+      if (typeof d === "boolean" ? typeof m[k] !== "boolean" : !num(m[k]))
+        fail();
+    }
+  }
+  if (
+    v.bales !== undefined &&
+    (!Array.isArray(v.bales) ||
+      v.bales.length > 80 ||
+      !v.bales.every((b) => vector(b, 3)))
+  )
+    fail();
+  if (
+    v.bags !== undefined &&
+    (!Array.isArray(v.bags) ||
+      v.bags.length > 30 ||
+      !v.bags.every((b) => vector(b, 4) && index(b[2], 8) && num(b[3])))
+  )
+    fail();
+  if (v.walking && !vector(v.pedestrian, 3)) fail();
   return data;
 }
 /** @param {import("./gameState.js").Farm} v
- * @param {{state:number,age:number,crop:number,fed:boolean}[]} cells
+ * @param {{state:number,age:number,crop:number,fed:boolean,baled?:boolean,weeds?:boolean,lime?:boolean,packed?:boolean}[]} cells
  * @param {import("./gameState.js").Rig} rig
  * @param {{mark:number,matrices:number[]}} tracks */
 export function capture(v, cells, rig, tracks) {
@@ -128,7 +156,16 @@ export function capture(v, cells, rig, tracks) {
     date: Date.now(),
     v,
     tracks,
-    field: cells.map((c) => [c.state, c.age, c.crop || 0, !!c.fed]),
+    field: cells.map((c) => [
+      c.state,
+      c.age,
+      c.crop || 0,
+      !!c.fed,
+      !!c.baled,
+      !!c.weeds,
+      !!c.lime,
+      !!c.packed,
+    ]),
   };
 }
 export function migrate(data, mode) {

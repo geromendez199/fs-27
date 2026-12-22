@@ -1,3 +1,4 @@
+import { operation, specs } from "./vehicleCatalog.js";
 import { avatars } from "./gameState.js";
 import {
   T,
@@ -272,6 +273,9 @@ export function animate(v, dt, t) {
   const { speed, steer, tool, active, cab, lights, load, capacity, selling } =
     v;
   const tractor = v.current === "tractor";
+  const m = specs[v.current] || specs.combine;
+  body.scale.setScalar(m.id === "combine" ? 1 : 1.08);
+  header.scale.x = (m.width || 4.5) / 4.5;
   tank.visible = pipe.visible = !tractor;
   tractorHood.visible = tractor;
   red.color.set(v.fleet?.[v.current]?.paint || "#c83222");
@@ -280,7 +284,7 @@ export function animate(v, dt, t) {
   hat.material.color.set(
     v.profile.avatar === 0 ? 0xbb8742 : avatars[v.profile.avatar][1],
   );
-  farmer.visible = v.camera !== 2;
+  farmer.visible = !v.walking && v.camera !== 2;
   body.rotation.z =
     -speed * steer * 0.014 + (0.009 * Math.sin(t * 6) * Math.abs(speed)) / 7;
   body.position.y =
@@ -324,12 +328,12 @@ export function animate(v, dt, t) {
   grainLoad.position.y = 2.68 + (0.48 * load) / capacity;
   pipe.rotation.y = T.MathUtils.damp(
     pipe.rotation.y,
-    selling ? 0 : 1.55,
+    selling || v.unloading ? 0 : 1.55,
     5,
     dt,
   );
   for (let lamp of lamps)
-    lamp.intensity = lights ? (lamp === rear ? 28 : 49) : 0;
+    lamp.intensity = lights && !v.flicker ? (lamp === rear ? 28 : 49) : 0;
   beacon.material.opacity = active ? 0.5 + 0.5 * Math.sin(t * 9) : 0;
   follow(v, rig, dt, t);
 }
