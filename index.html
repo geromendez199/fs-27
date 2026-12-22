@@ -6,109 +6,126 @@
   />
   <link rel="icon" href="data:," /><title>FS-27 · Estancia El Molino</title>
   <link rel="stylesheet" href="hud.css" />
+  <link rel="stylesheet" href="ui/menus.css" />
   <body>
-    <header>
-      <strong>FS<span>-27</span></strong>
-      <small id="season"></small>
-      <div id="weather"></div>
-      <b id="money"></b><button id="menu" aria-label="Abrir gestión">☰</button>
-    </header>
-    <aside>
-      <canvas id="map" width="216" height="216"></canvas>
-      <div id="route"></div>
-    </aside>
-    <section>
-      <div>
-        <button id="view" aria-label="Cambiar cámara">◉</button
-        ><button id="lamp" aria-label="Luces">☀</button>
+    <main id="home">
+      <div id="wrap">
+        <h1 id="brand">FS<i>-27</i></h1>
+        <div id="panel"></div>
       </div>
-      <div>
-        <button id="worker" title="Ayudante de surco">H</button
-        ><button id="gps">GPS</button><button id="cruise">CR</button
-        ><button id="park">P</button
-        ><button id="power" aria-label="Encender implemento">⏻</button>
-      </div>
-    </section>
-    <div id="note">Preparando la granja…</div>
-    <footer>
-      <div class="drive">
-        <button data-key="ArrowLeft">←</button
-        ><button data-key="ArrowRight">→</button>
-      </div>
-      <article>
-        <div class="line">
-          <b id="speed"></b><small id="state"></small><small id="fuel"></small>
+    </main>
+    <div id="hud" hidden>
+      <small id="saved" role="status"></small>
+      <header>
+        <strong>FS<span>-27</span></strong>
+        <b id="farmName"></b><small id="season"></small>
+        <div id="weather"></div>
+        <b id="money"></b><button id="shop">Tienda</button
+        ><button id="menu" aria-label="Abrir gestión">☰</button>
+      </header>
+      <aside>
+        <canvas id="map" width="216" height="216"></canvas>
+        <div id="route"></div>
+      </aside>
+      <section>
+        <div>
+          <button id="view" aria-label="Cambiar cámara">◉</button
+          ><button id="lamp" aria-label="Luces">☀</button>
         </div>
-        <div class="line">
-          <small id="crop">Tolva</small><small id="load"></small>
+        <div>
+          <button id="worker" title="Ayudante de surco">H</button
+          ><button id="gps">GPS</button><button id="cruise">CR</button
+          ><button id="park">X</button
+          ><button id="power" aria-label="Encender implemento">⏻</button>
         </div>
-        <progress value="0" max="1"></progress>
-        <div class="line">
-          <button id="tool"></button><button id="active"></button>
+      </section>
+      <div id="note">Preparando la granja…</div>
+      <footer>
+        <div class="drive">
+          <button data-key="ArrowLeft">←</button
+          ><button data-key="ArrowRight">→</button>
         </div>
-      </article>
-      <div class="drive">
-        <button data-key="ArrowDown">↓</button
-        ><button data-key="ArrowUp">↑</button>
-      </div>
-    </footer>
+        <article>
+          <div class="line">
+            <b id="speed"></b><small id="state"></small
+            ><small id="fuel"></small>
+          </div>
+          <div class="line">
+            <small id="crop">Tolva</small><small id="load"></small>
+          </div>
+          <progress value="0" max="1"></progress>
+          <div class="line">
+            <button id="tool"></button><button id="active"></button>
+          </div>
+        </article>
+        <div class="drive">
+          <button data-key="ArrowDown">↓</button
+          ><button data-key="ArrowUp">↑</button>
+        </div>
+      </footer>
+    </div>
     <dialog>
       <div class="line">
-        <h2>El Molino</h2>
+        <h2 id="title">Pausa</h2>
         <button id="close">×</button>
       </div>
-      <p id="summary"></p>
-      <div class="line">
-        <select id="mode"></select
-        ><button id="switch">Abrir partida</button>
+      <div id="pauseBar">
+        <button id="manual">Guardar partida</button
+        ><button id="export">Exportar JSON</button
+        ><button id="storeTab">Tienda</button
+        ><button id="manage">Gestión</button><button id="exit">Inicio</button>
       </div>
-      <small>Cada modo guarda su propia granja.</small>
-      <button id="land">Comprar campo · $1800</button
-      ><button id="loan"></button>
-      <h3>Maquinaria</h3>
-      <div class="line" id="tools">
-        <button>Cosechar</button><button>Arar</button><button>Sembrar</button>
+      <small id="feedback" role="status"></small>
+      <div id="dealer" hidden></div>
+      <div id="management">
+        <p id="summary"></p>
+        <button id="loan"></button>
+        <h3>Maquinaria</h3>
+        <div class="line" id="tools">
+          <button>Cosechar</button><button>Arar</button><button>Sembrar</button
+          ><button>Pulverizar</button><button>Remolque</button>
+        </div>
+        <div class="line">
+          <button id="detach">Desacoplar</button
+          ><button id="attach">Acoplar</button>
+        </div>
+        <button id="seed"></button><button id="repair"></button
+        ><button id="wash"></button> <button id="buy"></button
+        ><button id="transfer">Cargar remolque en el silo</button>
+        <button id="time">Avanzar 3 horas</button>
+        <h3>Silo y producción</h3>
+        <p id="stock"></p>
+        <button id="store"></button
+        ><button id="mill">Molino · 50 kg de trigo → 40 kg de harina</button>
+        <button id="bake">Panadería · 40 kg de harina → $155</button>
+        <details>
+          <summary>Ganadería, bosque y energía</summary>
+          <p id="assets"></p>
+          <small
+            >Los paneles generan $85 por mes. Usá maíz y cebada almacenados para
+            alimentar a los animales.</small
+          >
+          <div id="operations"></div>
+          <p id="status" aria-live="polite"></p>
+        </details>
+        <button id="sell">Vender grano almacenado</button>
+        <p>
+          Cosechá lo dorado, ará el rastrojo y sembrá los surcos. Con el
+          implemento bajo y encendido, conducí por la parcela. Para descargar,
+          detenete en el círculo amarillo. Cada día representa un mes.
+        </p>
+        <p>
+          P tienda · X freno · WASD o flechas · C crucero · G GPS · H ayudante
+          de una pasada norte/sur · Q desacoplar · E acoplar · R cambiar · V/F
+          altura · B o espacio encendido · L luces · Tab o 1/2/3 cámaras.
+          Arrastrá para rotar y usá la rueda para acercar.
+        </p>
+        <small>Guardado automático en este dispositivo</small>
       </div>
-      <div class="line">
-        <button id="detach">Desacoplar</button
-        ><button id="attach">Acoplar</button>
-      </div>
-      <button id="seed"></button><button id="repair"></button
-      ><button id="wash"></button> <button id="buy"></button
-      ><button id="gas">Llenar tanque · $20</button>
-      <button id="time">Avanzar 3 horas</button>
-      <h3>Silo y producción</h3>
-      <p id="stock"></p>
-      <button id="store"></button
-      ><button id="mill">Molino · 50 kg de trigo → 40 kg de harina</button>
-      <button id="bake">Panadería · 40 kg de harina → $155</button>
-      <details>
-        <summary>Ganadería, bosque y energía</summary>
-        <p id="assets"></p>
-        <small
-          >Los paneles generan $85 por mes. Usá maíz y cebada almacenados para
-          alimentar a los animales.</small
-        >
-        <div id="operations"></div>
-        <p id="status" aria-live="polite"></p>
-      </details>
-      <button id="sell">Vender grano almacenado</button>
-      <p>
-        Cosechá lo dorado, ará el rastrojo y sembrá los surcos. Con el
-        implemento bajo y encendido, conducí por la parcela. Para descargar,
-        detenete en el círculo amarillo. Cada día representa un mes.
-      </p>
-      <p>
-        WASD o flechas · C crucero · G GPS · H ayudante de una pasada norte/sur
-        · P freno de mano · Q desacoplar · E acoplar · R cambiar · V/F altura ·
-        B o espacio encendido · L luces · Tab o 1/2/3 cámaras. Arrastrá para
-        rotar y usá la rueda para acercar.
-      </p>
-      <small>Guardado automático en este dispositivo</small>
     </dialog>
     <script>
       if (!document.createElement("canvas").getContext("webgl2"))
-        document.querySelector("#note").textContent =
+        document.querySelector("#panel").textContent =
           "Se necesita WebGL 2. Usá una versión reciente de Safari.";
     </script>
     <script type="module" src="main.js"></script>

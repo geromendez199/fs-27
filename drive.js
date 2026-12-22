@@ -1,3 +1,5 @@
+import { compatible } from "./gameState.js";
+import { equip } from "./shopSystem.js";
 import { guide, startRow } from "./guidance.js";
 import { T } from "./core.js";
 import { altitude } from "./terrain.js";
@@ -7,7 +9,9 @@ const actions = {
   KeyC: "cruise",
   KeyH: "worker",
   KeyG: "gps",
-  KeyP: "park",
+  KeyX: "park",
+  KeyP: "shop",
+  Escape: "menu",
   KeyB: "power",
   Space: "power",
   KeyV: "active",
@@ -24,6 +28,7 @@ const alias = {
   KeyS: "ArrowDown",
   KeyD: "ArrowRight",
 };
+let sensitivityFactor = 1;
 const keys = new Set(),
   $ = (id) => document.getElementById(id);
 let buttons = [],
@@ -37,6 +42,7 @@ export function setup(v, rig, notify, dialog) {
     turn = throttle = 0;
   };
   onblur = stop;
+  dialog.addEventListener("pausegame", stop);
   dialog.addEventListener("close", stop);
   for (let b of document.querySelectorAll("[data-key]")) {
     b.onpointerdown = (e) => {
@@ -49,13 +55,14 @@ export function setup(v, rig, notify, dialog) {
         () => keys.delete(b.dataset.key);
   }
   onkeydown = (e) => {
-    if (dialog.open) return;
+    if (dialog.open || !document.getElementById("home").hidden) return;
+    if (!v.current && !["KeyP", "Escape"].includes(e.code)) return;
     let id = actions[e.code];
     if (id || /^Digit[123]$/.test(e.code)) {
       e.preventDefault();
       if (!e.repeat) {
         if (id) $(id).click();
-        else v.camera = Number(e.key) - 1;
+        else v.camera = Number(e.code.slice(-1)) - 1;
       }
       return;
     }
@@ -103,7 +110,10 @@ export function setup(v, rig, notify, dialog) {
     notify("Implemento guardado · E para acoplar");
   };
   $("attach").onclick = () => {
-    v.attached = true;
+    if (!compatible(v, v.tool))
+      return notify("Elegí un implemento en la tienda");
+    equip(v, v.tool);
+    v.active = v.power = false;
     notify("Implemento acoplado · V para bajar · B para encender");
   };
   $("active").onclick = () => {
@@ -111,7 +121,7 @@ export function setup(v, rig, notify, dialog) {
     else notify("Acoplá con E");
   };
 }
-export function poll(v) {
+export function poll(v, sensitivity = 100) {
   const pad = Array.from(navigator.getGamepads?.() || []).find(Boolean);
   let analog = pad?.axes[0] || 0;
   turn =
@@ -129,6 +139,8 @@ export function poll(v) {
     });
     buttons = pad.buttons.map((b) => b.pressed);
   } else buttons = [];
+  sensitivityFactor = sensitivity / 100;
+  turn *= Math.min(1, sensitivityFactor);
   if (throttle < 0 || (Math.abs(turn) > 0.1 && v.gps)) {
     v.cruise = 0;
     v.gps = null;
@@ -139,14 +151,19 @@ export function physics(v, rig, dt, wet) {
     a = rig.rotation.y,
     s = Math.sin(a),
     c = Math.cos(a);
-  v.wear = Math.min(1, v.wear + Math.abs(v.speed) * dt * 0.00028);
+  v.wear = Math.min(
+    1,
+    v.wear + Math.abs(v.speed) * dt * (v.mode === 2 ? 0.00046 : 0.00028),
+  );
   const mass = 1 + v.wear * 0.28 + v.load / 2100 + (v.attached ? 0.09 : 0);
   const soil = surface(p.x, p.z),
     mud = Math.max(wet, soil === 1 ? 1 : 0);
   const slope = (altitude(p.x - s, p.z - c) - altitude(p.x + s, p.z + c)) / 2;
   const speed = Math.abs(v.speed);
   const max =
-    (v.active ? 6.5 : 11) * (v.fuel ? 1 : 0.15) * (1 - 0.27 * mud - 0.2 * soil);
+    (v.active ? 6.5 : v.current === "tractor" ? 13 : 11) *
+    (v.fuel ? 1 : 0.15) *
+    (1 - 0.27 * mud - 0.2 * soil);
   let input = clamp(throttle, -1, 1),
     steering = turn;
   if (v.gps) steering = guide(v, p, a);
@@ -154,8 +171,9 @@ export function physics(v, rig, dt, wet) {
     input = clamp((Math.min(max, v.cruise) - v.speed) * 1.6, 0, 1);
   v.steer = damp(
     v.steer,
-    (clamp(steering, -1, 1) * 0.65) / (1 + 0.012 * speed * speed),
-    7,
+    (clamp(steering, -1, 1) * (v.current === "tractor" ? 0.73 : 0.65)) /
+      (1 + 0.012 * speed * speed),
+    7 * sensitivityFactor,
     dt,
   );
   const ratio = speed / (input < 0 ? Math.min(max, 4) : max);

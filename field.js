@@ -1,3 +1,4 @@
+import { parcel } from "./gameState.js";
 import {
   T,
   scene,
@@ -267,7 +268,7 @@ export function grow(
   ring.position.y = 4 + 0.25 * Math.sin(t * 2);
   for (let c of cells)
     if (c.state >= 2 && c.state < 5) {
-      c.age += dt * (hail ? 0.18 : 1 + wet);
+      c.age += dt * (hail ? 0.18 : 1 + wet) * (c.fed ? 1.65 : 1);
       if (c.age >= 9) {
         c.age = 0;
         c.state++;
@@ -287,7 +288,10 @@ export function work(x, z, tool, room, v = { seed: 0, load: 0 }) {
     if (
       Math.abs(c.x - x) > 2.25 ||
       Math.hypot(c.x - x, c.z - z) >= 2.25 ||
-      c.state !== [5, 0, 1][tool]
+      (v.land && !v.land[parcel(c.x)]) ||
+      (tool === 3
+        ? c.state < 2 || c.state > 4 || c.fed || !v.fertilizer
+        : c.state !== [5, 0, 1][tool])
     )
       continue;
     if (!tool) {
@@ -295,7 +299,18 @@ export function work(x, z, tool, room, v = { seed: 0, load: 0 }) {
       if ((v.load || count) && v.cargo !== (c.crop || 0)) continue;
       v.cargo = c.crop || 0;
     }
-    if (tool === 2) c.crop = v.seed;
+    if (tool === 3) {
+      v.fertilizer--;
+      c.fed = true;
+      count++;
+      continue;
+    }
+    if (tool === 2) {
+      if (v.seeds === 0) break;
+      if (v.seeds) v.seeds--;
+      c.crop = v.seed;
+    }
+    c.fed = false;
     c.state = [0, 1, 2][tool];
     c.age = 0;
     count++;

@@ -63,3 +63,11 @@ export function follow(v, rig, dt, t) {
     Math.sin(22 * t) * v.rough * Math.min(0.065, Math.abs(v.speed) * 0.012);
   camera.lookAt(target);
 }
+
+export function resetCamera() {
+  previous = -1;
+  yaw = -0.41;
+  tilt = 0.34;
+  zoom = dist = 13;
+  drag = null;
+}

@@ -1,4 +1,6 @@
 // Inputs and outputs are integer units. Each operation is atomic.
+/** @typedef {[string,Record<string,number>,Record<string,number>,string?]} Recipe */
+/** @type {Recipe[]} */
 export const recipes = [
   ["Comprar gallinas", { money: 90 }, { hen: 1 }],
   ["Alimentar gallinas", { barley: 12 }, { eggs: 20 }, "hen"],
@@ -32,7 +34,9 @@ const names = {
 function inventory(v) {
   return { ...v.goods, barley: v.stock[1], corn: v.stock[2], money: v.money };
 }
-export function produce(v, [, input, output, requires]) {
+/** @param {Recipe} recipe */
+export function produce(v, recipe) {
+  const [, input, output, requires] = recipe;
   const items = inventory(v);
   if (requires && !items[requires]) return false;
   for (const [key, n] of Object.entries(input))

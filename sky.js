@@ -26,8 +26,8 @@ Object.assign(sun.shadow.camera, {
   near: 0.5,
   far: 145,
 });
-sun.shadow.normalBias = 0.035;
-sun.shadow.bias = -0.0003;
+sun.shadow.normalBias = 0.026;
+sun.shadow.bias = -0.00019;
 const top = { value: new T.Color() },
   edge = { value: new T.Color() };
 scene.fog = new T.FogExp2(edge.value, 0.009);
@@ -111,9 +111,9 @@ export function light(hour, t, pos, { wet, hail, wind, season, blend }) {
     .lerp(warm, gold * 0.8)
     .lerp(new T.Color(0x8293a1), wet * d);
   scene.fog.color.copy(edge.value);
-  scene.fog.density = 0.008 + wet * 0.009;
+  scene.fog.density = 0.006 + wet * 0.009;
   sky.position.copy(camera.position);
-  clouds.rotation.y += 0.00012 * wind;
+  clouds.rotation.y = t * 0.006 + 0.03 * Math.sin(t * 0.09) * wind;
   let dir = new T.Vector3(-Math.cos(a) * 0.55, h, -1.15).normalize();
   disc.position.copy(camera.position).addScaledVector(dir, 190);
   flare.position.copy(disc.position);
@@ -121,9 +121,9 @@ export function light(hour, t, pos, { wet, hail, wind, season, blend }) {
   lunar.position.copy(pos).addScaledVector(dir, -72);
   lunar.target.position.copy(pos);
   lunar.intensity = (1 - d) * 0.51 * (1 - wet * 0.6);
-  scene.environmentIntensity = 0.08 + d * (0.48 - 0.18 * wet);
+  scene.environmentIntensity = 0.08 + d * (0.32 - 0.14 * wet);
   rain.material.opacity = hail ? 0.84 : 0.44;
-  flare.material.opacity = 1 - wet;
+  flare.material.opacity = (1 - wet) * T.MathUtils.smoothstep(h, -0.05, 0.15);
   disc.visible = wet < 0.8;
   sun.position.copy(pos).addScaledVector(dir, 70);
   sun.target.position.copy(pos);
@@ -131,7 +131,7 @@ export function light(hour, t, pos, { wet, hail, wind, season, blend }) {
   sun.intensity = 3.1 * T.MathUtils.smoothstep(h, 0, 0.32) * (1 - 0.82 * wet);
   ambient.intensity = 0.45 + d * 1.45;
   ambient.color.set(0x86aaff).lerp(white, d);
-  renderer.toneMappingExposure = 1.03;
+  renderer.toneMappingExposure = 1.0;
   rain.visible = wet > 0.28;
   if (rain.visible) {
     rain.count = Math.floor(wet * 450);

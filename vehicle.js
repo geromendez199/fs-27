@@ -1,3 +1,4 @@
+import { avatars } from "./gameState.js";
 import {
   T,
   scene,
@@ -80,9 +81,40 @@ mesh(
   1.964,
   2.42,
 );
-box(body, 0, 2.25, -1.64, 2.15, 1.6, 1.54, mat(0x214251, 0.16, 0.28));
+const glass = box(
+  body,
+  0,
+  2.25,
+  -1.64,
+  2.15,
+  1.6,
+  1.54,
+  new T.MeshPhysicalMaterial({
+    color: 0x5790a0,
+    roughness: 0.14,
+    transparent: true,
+    opacity: 0.26,
+    depthWrite: false,
+    metalness: 0.18,
+  }),
+);
+glass.castShadow = false;
+const farmer = group(body, 0, 1.73, -1.66);
+const cloth = mat(0xe69240);
+box(farmer, 0, 0.46, 0, 0.52, 0.64, 0.35, cloth);
+for (let side of [-1, 1]) {
+  box(farmer, side * 0.3, 0.54, -0.18, 0.13, 0.15, 0.55, cloth).rotation.x =
+    -0.34;
+  box(farmer, side * 0.3, 0.46, -0.47, 0.13, 0.14, 0.12, 0xc38b66);
+  box(body, side * 1.03, 2.3, -0.92, 0.08, 1.6, 0.07, black);
+}
+mesh(farmer, new T.SphereGeometry(0.215, 14, 12), 0xc38b66, 0, 0.94, 0);
+const brim = cylinder(farmer, 0, 1.06, -0.05, 0.32, 0.04, 0x66401e);
+const hat = cylinder(farmer, 0, 1.13, 0, 0.2, 0.15, 0xbb8742);
+box(farmer, 0, 0.47, 0.26, 0.61, 0.85, 0.12, black);
+const tank = group(body);
 box(body, 0, 3.12, -1.64, 2.41, 0.19, 1.87, cream);
-box(body, 0, 2.54, 0.64, 2.32, 0.25, 2.42, black);
+box(tank, 0, 2.54, 0.64, 2.32, 0.25, 2.42, black);
 export const grainLoad = box(
   body,
   0,
@@ -94,8 +126,8 @@ export const grainLoad = box(
   mat(0xffc84c, 1, 0, { map: grain }),
 );
 for (let s of [-1, 1]) {
-  box(body, s * 1.16, 2.9, 0.65, 0.09, 0.57, 2.44, red);
-  box(body, 0, 2.9, 0.65 + s * 1.18, 2.31, 0.57, 0.09, red);
+  box(tank, s * 1.16, 2.9, 0.65, 0.09, 0.57, 2.44, red);
+  box(tank, 0, 2.9, 0.65 + s * 1.18, 2.31, 0.57, 0.09, red);
   box(body, s * 1.05, 2.31, -2.4, 0.09, 1.55, 0.09, black);
   box(body, s * 1.4, 2.72, -1.97, 0.7, 0.045, 0.07, black);
   box(body, s * 1.7, 2.62, -1.97, 0.15, 0.4, 0.18, black);
@@ -200,6 +232,23 @@ for (let p of [plow, seeder]) {
 }
 box(seeder, 0, 1, 0, 3.85, 0.74, 0.78, cream);
 
+const spray = group(body, 0, 0, 3),
+  wagon = group(body, 0, 0, 4.65);
+box(spray, 0, 0.95, 0, 4.6, 0.1, 0.13, steel);
+cylinder(spray, 0, 1, 0, 0.71, 1.14, 0xffcc40);
+for (let i = -2; i <= 2; i += 0.4)
+  cylinder(spray, i, 0.81, 0, 0.05, 0.16, black);
+box(wagon, 0, 0.67, -1.8, 0.2, 0.18, 2, steel);
+box(wagon, 0, 0.98, 0, 2.6, 0.17, 3.5, black);
+for (let s of [-1, 1]) {
+  box(wagon, s * 1.23, 1.46, 0, 0.16, 1, 3.5, red);
+  box(wagon, 0, 1.46, s * 1.68, 2.52, 1, 0.15, red);
+  cylinder(wagon, s * 1.18, 0.54, 0, 0.54, 0.39, rubber).rotation.z =
+    Math.PI / 2;
+}
+const tractorHood = group(body);
+box(tractorHood, 0, 1.46, -2.96, 1.44, 1, 1.42, red);
+box(tractorHood, 0, 1.47, -3.69, 1.2, 0.63, 0.04, black);
 pipe.rotation.y = 1.55;
 import { follow } from "./camera.js";
 import { contact } from "./core.js";
@@ -222,6 +271,16 @@ body.add(brake);
 export function animate(v, dt, t) {
   const { speed, steer, tool, active, cab, lights, load, capacity, selling } =
     v;
+  const tractor = v.current === "tractor";
+  tank.visible = pipe.visible = !tractor;
+  tractorHood.visible = tractor;
+  red.color.set(v.fleet?.[v.current]?.paint || "#c83222");
+  cloth.color.set(avatars[v.profile.avatar][1]);
+  brim.scale.setScalar(v.profile.avatar === 1 ? 0.71 : 1);
+  hat.material.color.set(
+    v.profile.avatar === 0 ? 0xbb8742 : avatars[v.profile.avatar][1],
+  );
+  farmer.visible = v.camera !== 2;
   body.rotation.z =
     -speed * steer * 0.014 + (0.009 * Math.sin(t * 6) * Math.abs(speed)) / 7;
   body.position.y =
@@ -256,12 +315,12 @@ export function animate(v, dt, t) {
     w.wheel.rotation.x -= (speed * dt) / w.r;
     if (w.front) w.pivot.rotation.y = steer;
   }
-  [header, plow, seeder].forEach((p, i) => {
+  [header, plow, seeder, spray, wagon].forEach((p, i) => {
     p.visible = v.attached && i === tool;
-    p.position.y = active ? 0 : 0.46;
+    p.position.y = active || i === 4 ? 0 : 0.46;
   });
   if (active && v.power) reel.rotation.x += dt * 4;
-  grainLoad.visible = load > 0;
+  grainLoad.visible = load > 0 && !tractor;
   grainLoad.position.y = 2.68 + (0.48 * load) / capacity;
   pipe.rotation.y = T.MathUtils.damp(
     pipe.rotation.y,

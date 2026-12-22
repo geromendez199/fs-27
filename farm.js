@@ -1,9 +1,9 @@
 import { operations } from "./production.js";
 export const crops = ["Trigo", "Cebada", "Maíz", "Arroz"];
 export const modes = [
-  { name: "Nuevo granjero", money: 250, owned: true },
-  { name: "Encargado", money: 6000, owned: false },
-  { name: "Desde cero", money: 100, owned: false },
+  { name: "Nuevo granjero", money: 4500, owned: true },
+  { name: "Encargado de granja", money: 24000, owned: false },
+  { name: "Empezar de cero", money: 950, owned: false },
   { name: "Sandbox", money: 999999, owned: true },
 ];
 export function price(v, crop = v.cargo) {
@@ -27,15 +27,6 @@ export function bake(v) {
   v.flour -= 40;
   v.money += 155;
   return true;
-}
-export function snapshot(v, cells, rig) {
-  return {
-    version: 2,
-    v: { ...v, gps: null, cruise: 0 },
-    pos: rig.position.toArray(),
-    angle: rig.rotation.y,
-    field: cells.map((c) => [c.state, c.age, c.crop || 0]),
-  };
 }
 export function initFarm(v, notify, save, close) {
   const $ = (id) => document.getElementById(id);
@@ -68,7 +59,7 @@ export function initFarm(v, notify, save, close) {
       " · Harina " +
       v.flour +
       " kg";
-    $("land").hidden = v.owned;
+
     $("loan").textContent = v.debt
       ? "Devolver $2200"
       : "Pedir préstamo de $2000";
@@ -116,25 +107,10 @@ export function initFarm(v, notify, save, close) {
     v.money += total;
     return "Venta de existencias · $" + Math.round(total);
   });
-  action("land", () => {
-    if (v.money < 1800) return "Falta capital · Podés pedir un préstamo";
-    v.money -= 1800;
-    v.owned = true;
-    return "Campo adquirido";
-  });
   action("loan", () => {
     if (v.debt && v.money < 2200) return "Saldo insuficiente";
     v.money += v.debt ? -2200 : 2000;
     v.debt = !v.debt;
   });
-  const selector = $("mode");
-  modes.forEach(({ name }, i) =>
-    selector.add(new Option(name, i, false, i === v.mode)),
-  );
-  $("switch").onclick = () => {
-    save();
-    localStorage.setItem("fs27-slot", selector.value);
-    location.reload();
-  };
   return update;
 }

@@ -1,3 +1,4 @@
+import { resetCamera } from "./camera.js";
 import { pack, T, renderer, scene, camera, resize } from "./core.js";
 import { light } from "./sky.js";
 import { cells, grow, work } from "./field.js";
@@ -5,152 +6,240 @@ import { rig, animate } from "./vehicle.js";
 import { effects, saveTracks, readTracks } from "./effects.js";
 import { setup, poll, physics } from "./drive.js";
 import { seasons, advance, climate } from "./climate.js";
-import { price, initFarm, snapshot, modes, crops } from "./farm.js";
-let mode = 0;
-try {
-  mode = Number(localStorage.getItem("fs27-slot")) || 0;
-} catch {}
-if (!modes[mode]) mode = 0;
-const slot = mode ? "fs27-mode-" + mode : "fs27-v1";
+import { price, initFarm, crops } from "./farm.js";
+import { menus, dealer, download } from "./ui/menus.js";
+import { newFarm, activate, compatible, avatars } from "./gameState.js";
+import { capture, create, read, write } from "./saveManager.js";
+import { equip, fees } from "./shopSystem.js";
+import { refresh } from "./field.js";
+import { engine, enableAudio } from "./audio.js";
 const $ = (id) => document.getElementById(id),
   dialog = document.querySelector("dialog"),
   map = $("map").getContext("2d");
-const v = {
-  pitch: 0,
-  rough: 0,
-  mud: 0,
-  cruise: 0,
-  gps: null,
-  speed: 0,
-  goods: {},
-  wear: 0,
-  steer: 0,
-  accel: 0,
-  camera: 0,
-  day: 0,
-  attached: true,
-  power: true,
-  park: false,
-  dirt: 0,
-  seed: 0,
-  cargo: 0,
-  stock: [0, 0, 0, 0],
-  flour: 0,
-  mode,
-  owned: modes[mode].owned,
-  lights: false,
-  active: true,
-  tool: 0,
-  capacity: 600,
-  load: 0,
-  money: modes[mode].money,
-  fuel: 100,
-  hour: 16.8,
-  selling: false,
-};
-let t = 0,
+const initial = cells.map((c) => ({ ...c, crop: 0, fed: false }));
+const v = newFarm({ farm: "El Molino", player: "", avatar: 0 }, 0),
+  p = rig.position;
+const tools = ["Cosechar", "Arar", "Sembrar", "Pulverizar", "Remolque"];
+const settings = { quality: "auto", volume: 25, sensitivity: 100 };
+try {
+  Object.assign(settings, JSON.parse(localStorage.getItem("fs27-settings")));
+} catch {}
+let slot = "",
+  t = 0,
   last = 0,
   hint = 0,
   saved = true,
   working = 0,
   quality = 1.4,
   frames = 0,
-  sample = 0;
-const p = rig.position,
-  tools = ["Cosechar", "Arar", "Sembrar"];
-try {
-  const data = JSON.parse(localStorage.getItem(slot));
-  if (data && data.field.length === cells.length) {
-    Object.assign(v, data.v, {
-      gps: null,
-      cruise: 0,
-      speed: 0,
-      selling: false,
-      accel: 0,
-      steer: 0,
-    });
-    readTracks(data.tracks);
-    p.fromArray(data.pos);
-    rig.rotation.y = data.angle;
-    data.field.forEach(([state, age, crop = 0], i) =>
-      Object.assign(cells[i], { state, age, crop }),
-    );
-  }
-} catch {
-  saved = false;
-}
-function save() {
+  sample = 0,
+  pan = 0,
+  toast;
+function apply() {
+  quality =
+    settings.quality === "low" ? 0.78 : settings.quality === "high" ? 1.8 : 1.4;
+  renderer.shadowMap.enabled = settings.quality !== "low";
+  resize(quality);
   try {
-    localStorage.setItem(
-      slot,
-      JSON.stringify({ ...snapshot(v, cells, rig), tracks: saveTracks() }),
-    );
-    saved = true;
-  } catch {
-    saved = false;
-  }
+    localStorage.setItem("fs27-settings", JSON.stringify(settings));
+  } catch {}
 }
-addEventListener("pagehide", save);
-setInterval(save, 3000);
+apply();
 function notify(msg) {
   $("note").textContent = msg;
   hint = t + 4;
 }
-notify("☰  Gestión y controles");
+function save() {
+  if (!slot) return false;
+  try {
+    write(slot, capture(v, cells, rig, saveTracks()));
+    saved = true;
+    $("saved").textContent = "Guardado";
+    clearTimeout(toast);
+    toast = setTimeout(() => ($("saved").textContent = ""), 1300);
+  } catch {
+    saved = false;
+    $("saved").textContent = "No se pudo guardar";
+  }
+  return saved;
+}
+addEventListener("pagehide", save);
+document.addEventListener("visibilitychange", () => {
+  if (document.hidden) {
+    save();
+    engine(0, 0);
+  }
+});
+setInterval(() => {
+  if (slot && !dialog.open && !document.hidden) save();
+}, 20000);
+function launch(id) {
+  const data = read(id);
+  enableAudio();
+  for (const k of Object.keys(v)) delete v[k];
+  Object.assign(v, data.v);
+  const current = v.current;
+  v.current = "";
+  activate(v, rig, current);
+  resetCamera();
+  readTracks(data.tracks);
+  data.field.forEach(([state, age, crop, fed], i) =>
+    Object.assign(cells[i], { state, age, crop, fed }),
+  );
+  refresh();
+  slot = id;
+  accumulator = 0;
+  working = 0;
+  hint = 0;
+  sample = performance.now();
+  frames = 0;
+  $("home").hidden = true;
+  $("hud").hidden = false;
+  $("feedback").textContent = "";
+  $("farmName").textContent = v.profile.farm;
+  $("farmName").title = v.profile.player;
+  $("farmName").style.setProperty("--cloth", avatars[v.profile.avatar][1]);
+  $("title").textContent =
+    v.profile.farm +
+    " · " +
+    v.profile.player +
+    " · " +
+    avatars[v.profile.avatar][0];
+  save();
+  if (!v.current) openPanel(true);
+  else if (v.mode === 0)
+    notify("Cosechá el trigo dorado y descargá en el silo amarillo");
+}
+const home = menus({
+  settings,
+  apply,
+  load: launch,
+  start(profile, mode) {
+    try {
+      const state = newFarm(profile, mode);
+      const id = create({
+        version: 3,
+        v: state,
+        tracks: { mark: 0, matrices: [] },
+        field: initial.map((c) => [c.state, 0, 0, false]),
+      });
+      launch(id);
+    } catch (err) {
+      alert("No se pudo iniciar la partida. " + err.message);
+    }
+  },
+});
 function select(i) {
-  v.attached = v.power = true;
-  v.tool = i;
-  v.active = true;
+  if (!equip(v, i)) return notify("Equipo no disponible · Abrí la tienda");
   notify(
     [
       "Cosechá el cultivo maduro",
-      "Ará el rastrojo con el arado trasero",
+      "Ará el rastrojo",
       "Sembrá sobre surcos oscuros",
+      "Aplicá fertilizante durante el crecimiento",
+      "Cargá el remolque desde Gestión junto al silo",
     ][i],
   );
   if (dialog.open) dialog.close();
 }
-$("tool").onclick = () => select((v.tool + 1) % 3);
+$("tool").onclick = () => {
+  for (let step = 1; step <= 5; step++) {
+    const i = (v.tool + step) % 5;
+    if (compatible(v, i)) return select(i);
+  }
+  openPanel(true);
+};
 Array.from($("tools").children).forEach(
   (b, i) => (b.onclick = () => select(i)),
 );
-
 $("lamp").onclick = () => (v.lights = !v.lights);
-
-$("menu").onclick = () => {
-  updateFarm();
-  $("buy").textContent = "Tolva +300 kg · $600";
-  dialog.showModal();
-};
-$("close").onclick = () => dialog.close();
-function purchase(cost, fn) {
-  dialog.close();
-  if (v.money < cost) return notify("Saldo insuficiente");
-  v.money -= cost;
-  fn();
-  save();
-}
-$("buy").onclick = () =>
-  purchase(600, () => {
-    v.capacity += 300;
-    notify("Capacidad de tolva · " + v.capacity + " kg");
-  });
-$("gas").onclick = () =>
-  purchase(20, () => {
-    v.fuel = 100;
-    notify("Tanque lleno");
-  });
-$("time").onclick = () => {
-  advance(v, 3);
-  for (let i = 0; i < 3; i++) grow(10, t, 0);
-  dialog.close();
-};
 const updateFarm = initFarm(v, notify, save, () => dialog.close());
+function update() {
+  updateFarm();
+  $("summary").textContent +=
+    " · " + v.seeds + " semillas · " + v.fertilizer + " fertilizante";
+  Array.from($("tools").children).forEach(
+    (b, i) => (b.disabled = !compatible(v, i)),
+  );
+  for (const id of ["buy", "wash", "repair", "detach", "attach"])
+    $(id).disabled = !v.current;
+  $("buy").textContent = "Tolva +300 kg · $600";
+  $("transfer").hidden = !v.attached || v.tool !== 4;
+}
+const shop = dealer(v, rig, save, () => {
+  resetCamera();
+  update();
+});
+function openPanel(store) {
+  engine(0, 0);
+  dialog.dispatchEvent(new Event("pausegame"));
+  $("management").hidden = store;
+  $("dealer").hidden = !store;
+  $("feedback").textContent = "";
+  update();
+  if (store) shop();
+  if (!dialog.open) dialog.showModal();
+  dialog.scrollTop = 0;
+}
+$("manual").onclick = () => {
+  $("feedback").textContent = save() ? "Partida guardada" : "Guardado fallido";
+};
+$("export").onclick = () => {
+  if (save()) download(slot);
+};
+$("exit").onclick = () => {
+  if (!save() && !confirm("No se pudo guardar. ¿Salir sin guardar?")) return;
+  slot = "";
+  dialog.close();
+  $("hud").hidden = true;
+  rig.visible = true;
+  home();
+};
+$("menu").onclick = $("manage").onclick = () => openPanel(false);
+$("shop").onclick = $("storeTab").onclick = () => openPanel(true);
+$("close").onclick = () => dialog.close();
+$("buy").onclick = () => {
+  if (!v.current || v.money < 600)
+    return ($("feedback").textContent = "Saldo insuficiente");
+  v.money -= 600;
+  v.capacity += 300;
+  save();
+  dialog.close();
+  notify("Tolva · " + v.capacity + " kg");
+};
+$("transfer").onclick = () => {
+  if (Math.hypot(p.x - 23, p.z - 14) > 4.5 || v.load || Math.abs(v.speed) > 0.2)
+    return ($("feedback").textContent =
+      "Detenete en el silo con la tolva vacía.");
+  const i = v.stock.findIndex((n) => n > 0);
+  if (i === -1) return ($("feedback").textContent = "Silo vacío");
+  v.cargo = i;
+  v.load = Math.min(600, v.stock[i]);
+  v.stock[i] -= v.load;
+  v.hold = true;
+  update();
+  save();
+  $("feedback").textContent = "Salí del silo y volvé para descargar.";
+};
+function tick(hours) {
+  const before = v.day;
+  advance(v, hours);
+  if (before !== v.day) v.money -= fees(v);
+}
+$("time").onclick = () => {
+  tick(3);
+  for (let i = 0; i < 3; i++) grow(10, t, v.moisture, climate(v));
+  save();
+  dialog.close();
+};
 setup(v, rig, notify, dialog);
 onresize = () => resize(quality);
 function drive(dt, wet) {
   physics(v, rig, dt, wet);
-  v.fuel = Math.max(0, v.fuel - Math.abs(v.speed) * dt * 0.034);
+  v.fuel = Math.max(
+    0,
+    v.fuel - Math.abs(v.speed) * dt * (v.mode === 2 ? 0.055 : 0.034),
+  );
   if (
     v.owned &&
     v.power &&
@@ -171,7 +260,9 @@ function drive(dt, wet) {
       if (!v.tool) v.load += 10 * n;
     }
   }
+  if (Math.hypot(p.x - 23, p.z - 14) > 4.5) v.hold = false;
   v.selling =
+    !v.hold &&
     v.load > 0 &&
     Math.hypot(p.x - 23, p.z - 14) < 4.5 &&
     Math.abs(v.speed) < 0.2;
@@ -190,9 +281,10 @@ function drive(dt, wet) {
   }
 }
 function hud({ wet, hail, season }) {
+  $("hud").classList.toggle("idle", !v.current);
   $("season").textContent = seasons[season].slice(0, 3);
   $("state").textContent =
-    (v.park ? "P · " : "") +
+    (v.park ? "X · " : "") +
     (v.gps ? "GPS · " : v.cruise ? "CR · " : "") +
     (v.attached
       ? (v.active ? "↓ " : "↑ ") + (v.power ? "ON" : "OFF")
@@ -220,10 +312,10 @@ function hud({ wet, hail, season }) {
     "  " +
     Math.round(Math.abs(v.speed) * 3.6) +
     " km/h";
-  $("fuel").textContent = "⛽ " + Math.ceil(v.fuel) + "%";
+  $("fuel").textContent = "F " + Math.ceil(v.fuel) + "%";
   $("load").textContent = Math.ceil(v.load) + " / " + v.capacity + " kg";
   document.querySelector("progress").value = v.load / v.capacity;
-  $("tool").textContent = tools[v.tool] + " ↻";
+  $("tool").textContent = v.attached ? tools[v.tool] + " ↻" : "Equipo ↻";
   $("active").textContent = v.active ? "Subir" : "Bajar";
   $("active").classList.toggle("on", v.active);
   $("lamp").classList.toggle("on", v.lights);
@@ -234,13 +326,19 @@ function hud({ wet, hail, season }) {
         ? v.store
           ? "Almacenando"
           : "Venta · $" + price(v) + "/kg"
-        : !v.owned
-          ? "Comprá el campo en ☰"
-          : v.load >= v.capacity
-            ? "Tolva llena · Detenete en el silo amarillo"
-            : !v.fuel
-              ? "Reserva · Repostá en ☰"
-              : "";
+        : !v.current
+          ? "Elegí una máquina en Tienda"
+          : v.tool === 2 && !v.seeds
+            ? "Comprá semillas en Tienda"
+            : v.tool === 3 && !v.fertilizer
+              ? "Comprá fertilizante en Tienda"
+              : !v.owned
+                ? "Comprá una parcela en Tienda"
+                : v.load >= v.capacity
+                  ? "Tolva llena · Detenete en el silo amarillo"
+                  : !v.fuel
+                    ? "Reserva · Repostá en Tienda"
+                    : "";
   map.fillStyle = "#344c38";
   map.fillRect(0, 0, 216, 216);
   for (let c of cells) {
@@ -253,6 +351,13 @@ function hud({ wet, hail, season }) {
       "#e2ae43",
     ][c.state];
     map.fillRect(105 + c.x * 3, 105 + c.z * 3, 6, 6);
+  }
+  for (let i = 0; i < 4; i++) {
+    map.fillStyle = v.land[i] ? "#16372244" : "#0e1a19c9";
+    map.fillRect(60 + i * 24, 48, 24, 120);
+    map.fillStyle = "white";
+    map.font = "15px system-ui";
+    map.fillText(i + 1, 68 + i * 24, 43);
   }
   map.fillStyle = "#ffdb46";
   map.fillRect(169, 142, 16, 16);
@@ -287,28 +392,65 @@ function hud({ wet, hail, season }) {
     "Silo · " + Math.round(Math.hypot(p.x - 23, p.z - 14)) + " m";
 }
 pack(scene);
+const preview = newFarm({ farm: "", player: "", avatar: 0 }, 0);
 let accumulator = 0;
 function frame(now) {
   const dt = Math.max(0.001, Math.min(0.066, (now - last) / 1000));
   last = now;
-  if (!dialog.open && !document.hidden) {
+  if (!slot && !document.hidden) {
+    pan += dt;
+    rig.visible = true;
+
+    p.set(1, 0, 24);
+    rig.rotation.y = 0;
+    animate(preview, dt, pan);
+    const a = 0.82 + 0.32 * Math.sin(pan * 0.09);
+    camera.position.set(
+      1 + Math.sin(a) * (camera.aspect < 1 ? 14 : 10),
+      3.6 + 0.55 * Math.sin(pan * 0.15),
+      24 + Math.cos(a) * (camera.aspect < 1 ? 14 : 10),
+    );
+    camera.lookAt(0, camera.aspect < 1 ? -1.2 : 1.65, 22);
+    if (camera.aspect > 1)
+      camera.setViewOffset(
+        innerWidth,
+        innerHeight,
+        -innerWidth * 0.16,
+        0,
+        innerWidth,
+        innerHeight,
+      );
+    light(17.16, pan, p, {
+      wet: 0,
+      hail: false,
+      wind: 1,
+      season: 1,
+      blend: 0.3,
+    });
+    grow(0, pan, 0);
+    renderer.render(scene, camera);
+    if (camera.view?.enabled) camera.clearViewOffset();
+  } else if (!dialog.open && !document.hidden) {
     t += dt;
-    advance(v, dt / 15);
+    tick(dt / 15);
     const weather = climate(v);
-    poll(v);
+    v.moisture = T.MathUtils.damp(v.moisture, weather.wet, 0.08, dt);
+    rig.visible = !!v.current;
+    engine(v.current ? settings.volume : 0, v.speed);
+    if (v.current) poll(v, settings.sensitivity);
     accumulator += dt;
     while (accumulator >= 1 / 60) {
-      drive(1 / 60, weather.wet);
+      if (v.current) drive(1 / 60, Math.max(weather.wet, v.moisture));
       accumulator -= 1 / 60;
     }
     animate(v, dt, t);
     let { wet } = light(v.hour, t, p, weather);
-    grow(dt, t, wet, weather);
+    grow(dt, t, Math.max(wet, v.moisture), weather);
     effects(v, dt, wet, t < working);
     if (frames % 5 === 0) hud(weather);
     renderer.render(scene, camera);
     if (++frames >= 100) {
-      if (now - sample > 2200 && quality > 0.8) {
+      if (settings.quality === "auto" && now - sample > 2200 && quality > 0.8) {
         quality -= 0.2;
         resize(quality);
       }
