@@ -57,7 +57,7 @@ const disc = mesh(
 disc.castShadow = false;
 const flare = halo(scene, 0, 0, 0, 60, 0xffbc64);
 flare.material.fog = false;
-const clouds = batch(new T.IcosahedronGeometry(1, 1), mat(0xfff8ec), 100);
+const clouds = batch(new T.PlaneGeometry(4,4),new T.MeshBasicMaterial({map:glow,color:0xfff5e5,transparent:true,depthWrite:false,opacity:.49,side:T.DoubleSide}),100);
 for (let i = 0; i < 100; i++) {
   let a = Math.floor(i / 5) * 2.4;
   place(
@@ -68,7 +68,7 @@ for (let i = 0; i < 100; i++) {
     100 * Math.cos(a),
     9,
     2 + Math.random() * 3,
-    6,
+    6,a+Math.PI,
   );
 }
 const rain = batch(
@@ -111,9 +111,9 @@ export function light(hour, t, pos, { wet, hail, wind, season, blend }) {
     .lerp(warm, gold * 0.8)
     .lerp(new T.Color(0x8293a1), wet * d);
   scene.fog.color.copy(edge.value);
-  scene.fog.density = 0.006 + wet * 0.009;
+  scene.fog.density = 0.006 + gold*.003 + wet * 0.009;
   sky.position.copy(camera.position);
-  clouds.rotation.y = t * 0.006 + 0.03 * Math.sin(t * 0.09) * wind;
+  clouds.material.opacity=d*.51;clouds.material.color.copy(edge.value);clouds.rotation.y = t * 0.006 + 0.03 * Math.sin(t * 0.09) * wind;
   let dir = new T.Vector3(-Math.cos(a) * 0.55, h, -1.15).normalize();
   disc.position.copy(camera.position).addScaledVector(dir, 190);
   flare.position.copy(disc.position);

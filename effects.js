@@ -58,9 +58,11 @@ const smoke = batch(
 );
 const splashes = batch(new T.IcosahedronGeometry(0.05, 0), mat(0x634123), 320);
 const point = new T.Vector3();
-export function effects(v, dt, wet, working) {
-  if (v.accel > 1 && Math.random() < dt * 21) {
-    rig.localToWorld(point.set(-1.02, 3.24, 2));
+export function effects(v, dt, wet, working,remote) {if(remote&&!remote.walk&&remote.down&&Math.abs(remote.speed)>.15&&Math.random()<dt*22){point.set(remote.x+2*Math.sin(remote.a),.51,remote.z+2*Math.cos(remote.a));spawn(point,wet>.3?3:0);if(remote.tool===0)spawn(point,1)}
+const stressed=v.effort>.76||["mf1805","ih1468","f8000"].includes(v.current)
+ smoke.material.color.set(v.heat>108?0xffffff:stressed?0x181411:0x988d82)
+ if(v.current&&(v.heat>108||(!v.off&&v.accel>.3))&&Math.random()<dt*(stressed?25:13)){
+    rig.localToWorld(point.set(...(rig.visible?[-1.02,3.24,2]:[.64,3.16,-.7])));
     spawn(point, 4);
   }
   distance += Math.abs(v.speed) * dt;
@@ -92,8 +94,8 @@ export function effects(v, dt, wet, working) {
     }
     tracks.instanceMatrix.needsUpdate = true;
   }
-  if (v.selling) {
-    nozzle.getWorldPosition(point);
+  if (v.selling||v.unloading) {
+    if(rig.visible)nozzle.getWorldPosition(point);else rig.localToWorld(point.set(0,2.46,4.6));
     for (let k = 0; k < 4; k++) spawn(point, 2);
   }
   smoke.count = splashes.count = dust.count = bits.count = 0;

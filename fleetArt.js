@@ -11,13 +11,13 @@ import {
   place,
   grain,
 } from "./core.js";
-import { specs, toolsDB, operation } from "./vehicleCatalog.js";
+import {trim} from "./detailing.js";import {contact} from "./core.js";import { specs, toolsDB, operation } from "./vehicleCatalog.js";
 import { altitude } from "./terrain.js";
 import { person } from "./people.js";
 const tire = mat(0x221f19, 0.97, 0, { bumpMap: grain, bumpScale: 0.1 });
 const dark = 0x242929,
   steel = mat(0xa7acae, 0.36, 0.42),
-  windowMat = mat(0x325569, 0.12, 0.4, {
+  windowMat = new T.MeshPhysicalMaterial({color:0x568394,roughness:.1,metalness:.26,clearcoat:1,
     transparent: true,
     opacity: 0.41,
     depthWrite: false,
@@ -45,10 +45,10 @@ function wheel(g, x, y, z, r, w, col) {
   cylinder(axle, 0, 0, 0, r * 0.23, w + 0.06, dark).rotation.z = Math.PI / 2;
   return axle;
 }
-function model(id, full) {
+export function model(id, full) {
   const m = specs[id],
     g = group(scene),
-    paint = mat(m.paint, 0.29, 0.32),
+    paint = new T.MeshPhysicalMaterial({color:m.paint,roughness:.32,metalness:.32,clearcoat:.68,roughnessMap:grain,side:T.DoubleSide}),
     axles = [],
     duals = [],
     pods = [],
@@ -216,12 +216,18 @@ function model(id, full) {
     lampSpot.target.position.set(0, 0, -11);
     deck.add(lampSpot, lampSpot.target);
   }
+  const flash=full?trim(g,deck,cab,m,paint,road):null
+  const mud={value:0}
+  paint.onBeforeCompile=shader=>{
+   shader.uniforms.dustAmount=mud
+   shader.fragmentShader="uniform float dustAmount;\n"+shader.fragmentShader.replace("#include <roughnessmap_fragment>","#include <roughnessmap_fragment>\nfloat soilMask=dustAmount*smoothstep(.5,.97,texture2D(roughnessMap,vRoughnessMapUv*3.).g); diffuseColor.rgb=mix(diffuseColor.rgb,vec3(.18,.095,.035),soilMask);roughnessFactor+=.5*soilMask;")
+  }
   pack(g);
   return {
     g,
     paint,
     update(state, dt, manned) {
-      paint.color
+      mud.value=state.dirt||0;if(flash)flash.material.opacity=state.beacon?Math.max(0,Math.sin(performance.now()*.011)):0;paint.color
         .set(state.paint || m.paint)
         .lerp(new T.Color(0x735234), state.dirt * 0.49);
       cab.rotation.z = -(state.steer || 0) * (state.speed || 0) * 0.009;
@@ -263,6 +269,11 @@ const blades = batch(
 gear.add(hoppers, shanks, blades);
 box(gear, 0, 0.65, -1.4, 0.24, 0.2, 2.9, steel);
 const grainTop = box(gear, 0, 2.19, 0, 2, 0.07, 1.9, 0xdfad51);
+contact(gear,0,0,4,4)
+const truss=group(gear)
+for(let j=0;j<32;j++)box(truss,(j-15.5)/32,1.11,0,.003,.78,.06,steel).rotation.z=(j%2?1:-1)*.044
+box(truss,0,1.44,0,1,.07,.07,steel)
+pack(truss)
 const other = person();
 export function renderFleet(v, rig, dt, remote) {
   for (const o of moving.values()) o.g.visible = false;
@@ -297,7 +308,7 @@ export function renderFleet(v, rig, dt, remote) {
     if (remote.walk) {
       other.root.position.set(x, altitude(x, z), z);
       other.root.rotation.y = a;
-      other.step(1.5, dt, 1);
+      other.step(1.5, dt, remote.avatar);
       if ([remote.parkX, remote.parkZ, remote.parkA].every(Number.isFinite)) {
         x = remote.parkX;
         z = remote.parkZ;
@@ -310,7 +321,7 @@ export function renderFleet(v, rig, dt, remote) {
         position: [x, altitude(x, z), z],
         angle: a,
         paint: v.profile.avatar ? "#c83222" : "#3472b0",
-        speed: remote.speed,
+        profile:{avatar:remote.avatar},speed: remote.speed,
         dirt: 0,
       },
       "remote",
@@ -331,7 +342,7 @@ export function renderFleet(v, rig, dt, remote) {
       op === 3 ? 0.26 : 2.2,
     );
     frame.position.y = op === 4 ? 1.35 : 0.72;
-    const span = frame.scale.x;
+    const span = frame.scale.x;truss.visible=op===3&&v.active;truss.scale.x=span;
     frame.material.color.set(
       [
         0xb52515, 0x3d6285, 0x338340, 0xe5b530, 0xa42b22, 0xa93827, 0xcc8724,

@@ -30,7 +30,7 @@ export function openRoom(map, events) {
     closed = false,
     host = false,
     started = false,
-    deadline;
+    retry=0,deadline;
   const local = localBridge(id, listen);
   const api = {
     map,
@@ -81,11 +81,11 @@ export function openRoom(map, events) {
     });
     c.on("data", (msg) => {
       if (closed || rejected || guest !== c || !msg) return;
-      if (!started && !host) {
+      if (!host&&(!started||msg.type==="ready"||msg.type==="full")) {
         if (msg.type === "full")
           return fail("Mapa completo (2/2). Elegí otro mapa.");
         if (msg.type === "ready") {
-          ready();
+          retry=0;clearTimeout(deadline);ready();
           events.count(2);
         }
         return;
@@ -96,7 +96,16 @@ export function openRoom(map, events) {
       if (closed || rejected || guest !== c) return;
       guest = null;
       if (host) events.count(1);
-      else fail("La conexión terminó. Volvé a elegir un mapa.");
+      else if(started&&retry++<2){
+        events.count(1)
+        clearTimeout(deadline)
+        deadline=setTimeout(()=>fail("No se pudo recuperar la conexión."),12000)
+        setTimeout(()=>{
+          if(closed||guest)return
+          const reconnect=()=>{if(!closed&&!guest){if(peer&&!peer.destroyed)listen(peer.connect(id,{reliable:true,serialization:"json"}));else start(false)}}
+          if(local)local.find(listen,reconnect);else reconnect()
+        },1150)
+      }else fail("La conexión terminó. Volvé a elegir un mapa.");
     }
     c.on("close", end);
     c.on("error", end);
@@ -111,6 +120,7 @@ export function openRoom(map, events) {
     });
     p.on("open", () => {
       if (closed || p !== peer) return;
+      if(started&&owner)return;
       if (owner) {
         local?.host();
         ready();
@@ -132,8 +142,8 @@ export function openRoom(map, events) {
       fail("No se pudo conectar. Probá otra red o mapa.");
     });
     p.on("disconnected", () => {
-      if (p === peer && !closed)
-        fail("Se perdió la conexión con el servidor de salas.");
+      if (p === peer && !closed&&!p.destroyed)
+        setTimeout(()=>{if(!closed&&peer===p&&p.disconnected&&!p.destroyed)p.reconnect()},900);
     });
   }
   deadline = setTimeout(

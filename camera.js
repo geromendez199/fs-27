@@ -3,7 +3,8 @@ import { altitude } from "./terrain.js";
 const eye = new T.Vector3(),
   target = new T.Vector3(),
   canvas = renderer.domElement;
-let previous = -1,
+import {specs} from "./vehicleCatalog.js";
+let orbit=-.41,elevation=.34;let previous = -1,
   yaw = -0.41,
   tilt = 0.34,
   dist = 13,
@@ -29,22 +30,28 @@ canvas.onwheel = (e) => {
   zoom = T.MathUtils.clamp(zoom + e.deltaY * 0.014, 6, 24);
 };
 canvas.ondblclick = () => {
-  yaw = -0.41;
-  tilt = 0.34;
+  orbit=yaw = -0.41;
+  elevation=tilt = 0.34;
   zoom = 13;
 };
 export function follow(v, rig, dt, t) {
   const cab = v.camera === 2,
     work = v.camera === 1;
   dist = T.MathUtils.damp(dist, zoom, 7, dt);
-  let a = work ? 0 : yaw,
-    b = work ? 1.32 : tilt + (camera.aspect < 1 ? 0.13 : 0);
+  orbit=T.MathUtils.damp(orbit,yaw,12,dt); elevation=T.MathUtils.damp(elevation,tilt,12,dt);let a = work ? 0 : orbit,
+    b = work ? 1.32 : elevation + (camera.aspect < 1 ? 0.13 : 0);
   eye.set(
     Math.sin(a) * dist * Math.cos(b),
     1.6 + dist * Math.sin(b),
     Math.cos(a) * dist * Math.cos(b),
   );
-  if (cab) eye.set(0, 2.81, -2.56);
+  if(cab){
+ const m=specs[v.current]
+ if(m?.kind==="tractor"){const scale=Math.max(.74,Math.min(1.36,.75+m.hp/800));eye.set(0,2.72*scale,.35*scale)}
+ else if(["car","pickup","truck"].includes(m?.kind))eye.set(0,1.69,-.43)
+ else if(m?.kind==="combine")eye.set(0,2.77,-1.98)
+ else eye.set(0,m?.kind==="spray"?3.95:2.99,-1.55)
+ }
   rig.localToWorld(eye);
   camera.position.lerp(
     eye,
@@ -69,8 +76,8 @@ export function follow(v, rig, dt, t) {
 
 export function resetCamera() {
   previous = -1;
-  yaw = -0.41;
-  tilt = 0.34;
+  orbit=yaw = -0.41;
+  elevation=tilt = 0.34;
   zoom = dist = 13;
   drag = null;
 }

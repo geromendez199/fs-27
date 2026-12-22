@@ -414,3 +414,27 @@ dialog.online #dealer {
     display: flex;
   }
 }
+:root{font-family:-apple-system,BlinkMacSystemFont,"Segoe UI",sans-serif;font-variant-numeric:tabular-nums}
+#panel,dialog,article,header,aside,section{background-image:linear-gradient(140deg,#f6ffe90c,transparent 58%);box-shadow:0 8px 36px #071b1826,inset 0 1px #ffffff15}
+#home.landing #panel{box-shadow:none}
+#panel>button,button{transition:background-color .16s,transform .15s;touch-action:manipulation}
+button:active{transform:scale(.97)}
+button:focus-visible,input:focus-visible{outline:2px solid #fed676;outline-offset:2px}
+dialog{width:min(620px,95vw);padding:clamp(13px,3vw,28px);scrollbar-width:thin}
+dialog h2,#panel h2{letter-spacing:-.045em;font-size:25px}
+#management h3{margin-top:22px;padding-top:14px;border-top:1px solid #ffffff21}
+#dealer .card{margin:14px 0;padding:17px;background:#ffffff08;border:1px solid #ffffff18;border-radius:19px}
+.card b{font-size:17px;letter-spacing:-.025em}
+.card p,#panel p,#management p{line-height:1.5}
+.card button{margin-top:7px;min-height:39px}
+.tag{float:right;background:#c6efca17;color:#c2eeca;font-size:11px;border-radius:20px;padding:5px 10px;margin-left:6px}
+.bars{display:grid;grid-template-columns:1fr 1fr;gap:12px 18px;font-size:12px;color:#daeae1;margin:15px 0 10px}
+.bars i{display:block;height:4px;border-radius:8px;background:linear-gradient(90deg,#9ad8ac var(--n),#ffffff17 var(--n));margin-top:6px}
+.displayModel{width:100%;display:block;border-radius:14px;cursor:grab;touch-action:none}
+.telemetry{margin-top:5px}
+#tip{color:#ffda83}
+.hot{color:#ff957a;font-weight:bold}
+@media(pointer:coarse){.drive button{touch-action:none;user-select:none;-webkit-touch-callout:none}.drive button:active{background:#ffcf68;color:#222}}
+@media(max-width:620px){.telemetry small{font-size:9px}#note{max-width:84vw}#tip{display:none}}
+#partner{position:fixed;transform:translate(-50%,-100%);padding:6px 11px;border-radius:24px;background:#0c201cce;pointer-events:none;font-size:12px}
+#partner:before{content:"";display:inline-block;width:11px;height:12px;background:var(--shirt);border-radius:50% 50% 3px 3px;margin-right:7px;vertical-align:middle;box-shadow:0 -4px 0 -2px #e9b08b}

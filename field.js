@@ -114,7 +114,7 @@ const ring = mesh(
 );
 const gust = { value: 1 };
 const wind = { value: 0 };
-function windy(m) {
+function windy(m,billboard=false) {m.customProgramCacheKey=()=>billboard?"crop":"weed";
   m.onBeforeCompile = (shader) => {
     shader.uniforms.uTime = wind;
     shader.uniforms.gust = gust;
@@ -128,6 +128,7 @@ function windy(m) {
         "#include <begin_vertex>",
         "#include <begin_vertex>\ntransformed.x+=gust*.09*position.y*sin(uTime*2.+instanceMatrix[3].x*1.7+instanceMatrix[3].z);",
       );
+    if(billboard)shader.vertexShader=shader.vertexShader.replace("#include <begin_vertex>","#include <begin_vertex>\nvec2 right=normalize(vec2(viewMatrix[0][0],viewMatrix[2][0])+vec2(.00001));transformed.xz=right*position.x;")
   };
   return m;
 }
@@ -147,15 +148,15 @@ const furrows = texture((g, n) => {
   for (let x = 0; x < n; x++) {
     g.fillStyle =
       "hsl(0,0%," +
-      (65 + 22 * Math.sin((x * Math.PI) / 8) + rand() * 10) +
+      (65 + 22 * Math.sin((x * Math.PI) / 32) + rand() * 10) +
       "%)";
     g.fillRect(x, 0, 1, n);
   }
-  for (let i = 0; i < 2000; i++) {
+  for (let i = 0; i < 32000; i++) {
     g.fillStyle = "#21160833";
     g.fillRect(rand() * n, rand() * n, 2, 3);
   }
-});
+},512);
 const dry = mat(0xad7d48, 0.96, 0, {
     map: grain,
     bumpMap: grain,
@@ -164,7 +165,7 @@ const dry = mat(0xad7d48, 0.96, 0, {
   plow = mat(0x593924, 0.53, 0, {
     map: furrows,
     bumpMap: furrows,
-    bumpScale: 0.55,
+    bumpScale: 0.82,
   }),
   seeded = mat(0x855830, 0.76, 0, {
     map: furrows,
@@ -175,13 +176,13 @@ const soil = [dry, plow, seeded].map((m) =>
   batch(new T.PlaneGeometry(2.005, 2.005).rotateX(-Math.PI / 2), m, 320),
 );
 const stalks = batch(
-  new T.CylinderGeometry(0.013, 0.026, 1, 3, 1, true).translate(0, 0.5, 0),
-  windy(mat(0xffffff)),
+  new T.PlaneGeometry(.039,1).translate(0, 0.5, 0),
+  windy(mat(0xffffff),true),
   320 * 64,
 );
 const ears = batch(
-  new T.CylinderGeometry(0.018, 0.059, 0.32, 3, 1, true).translate(0, 1, 0),
-  windy(mat(0xffffff, 0.8, 0, { map: grain })),
+  new T.PlaneGeometry(.077,.32).translate(0, 1, 0),
+  windy(mat(0xffffff, 0.8, 0, { map: grain }),true),
   320 * 64,
 );
 export const cells = Array.from({ length: 320 }, (_, i) => ({

@@ -200,7 +200,7 @@ export function physics(v, rig, dt, wet) {
     v.steer,
     (clamp(steering, -1, 1) * (v.current === "tractor" ? 0.73 : 0.65)) /
       (1 + 0.012 * speed * speed),
-    7 * sensitivityFactor,
+    (8/(1+speed*.033)) * sensitivityFactor,
     dt,
   );
   const ratio = speed / (input < 0 ? Math.min(max, 4) : max);
@@ -223,6 +223,10 @@ export function physics(v, rig, dt, wet) {
   const old = v.speed;
   if (v.current === "fendt" && !v.braking && input)
     acceleration = damp(v.accel, acceleration, 5, dt);
+  v.effort=damp(v.effort||0,Math.min(1,Math.abs(input)*.58+(v.attached&&v.active?.25:0)+slide*.35+v.load/18000),6,dt)
+  v.rpm=v.off||!v.fuel?0:Math.round(damp(v.rpm||780,780+Math.min(1,ratio)*(["yaris","raptor","hilux"].includes(v.current)?3500:930)+v.effort*(v.current==="fendt"?300:640),5,dt))
+  if(v.current==="raptor"&&!v.braking)acceleration+=input*1.2*(1-slide)
+  if(v.current==="mf1805"&&input&&!v.braking)acceleration*=1+.12*Math.sin(v.hours*41000)
   v.speed += acceleration * dt;
   if ((!input || v.braking) && old * v.speed <= 0) v.speed = 0;
   v.accel = damp(v.accel, (v.speed - old) / dt, 8, dt);
@@ -231,6 +235,7 @@ export function physics(v, rig, dt, wet) {
   const x = p.x,
     z = p.z;
   rig.translateZ(-v.speed * dt);
+  if(v.current==="yaris")rig.translateX(v.steer*slide*v.speed*dt*.8);
   if (blocked(p.x, p.z)) {
     p.x = x;
     p.z = z;

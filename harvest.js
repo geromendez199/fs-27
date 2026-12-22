@@ -63,7 +63,7 @@ export function transfer(v, p, dt) {
     }
     const n = Math.min(src.load, dt * 600, 200000 - bag[3]);
     src.load -= n;
-    bag[3] += n;
+    bag[3] += n;v.unloading=n>0;
   }
   if (op === 6) {
     const dest = near(v, p, (m, id) => id === "truck") || near(v, p, cart);

@@ -100,7 +100,7 @@ const glass = box(
   }),
 );
 glass.castShadow = false;
-const farmer = group(body, 0, 1.73, -1.66);
+import {interior} from "./detailing.js";interior(body,2.33,-1.62);const farmer = group(body, 0, 1.73, -1.66);
 const cloth = mat(0xe69240);
 box(farmer, 0, 0.46, 0, 0.52, 0.64, 0.35, cloth);
 for (let side of [-1, 1]) {
@@ -334,6 +334,6 @@ export function animate(v, dt, t) {
   );
   for (let lamp of lamps)
     lamp.intensity = lights && !v.flicker ? (lamp === rear ? 28 : 49) : 0;
-  beacon.material.opacity = active ? 0.5 + 0.5 * Math.sin(t * 9) : 0;
+  beacon.material.opacity = v.beacon ? 0.5 + 0.5 * Math.sin(t * 9) : 0;
   follow(v, rig, dt, t);
 }

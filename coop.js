@@ -42,7 +42,7 @@ export function validPose(d) {
     d.tool >= 0 &&
     d.tool < 4 &&
     typeof d.down === "boolean" &&
-    typeof d.walk === "boolean"
+    typeof d.walk === "boolean"&&(!d.walk||([d.parkX,d.parkZ,d.parkA].every(Number.isFinite)&&Math.max(Math.abs(d.parkX),Math.abs(d.parkZ))<66))
   );
 }
 // The host applies both players' work. Clients never send balances or plot mutations.
@@ -51,7 +51,8 @@ export function sync(room, v) {
     lastField = 0,
     other = null,
     previous = null;
-  const guest = {
+  let shown=null,echo=0,latency=0
+  const guest = {coop:true,
     capacity: 600,
     load: 0,
     cargo: 0,
@@ -61,7 +62,13 @@ export function sync(room, v) {
   };
   function receive(msg) {
     if (!validPose(msg.pose)) return;
-    other = msg.pose;
+    const raw=msg.pose
+    if(Number.isFinite(msg.stamp))echo=msg.stamp
+    const rtt=performance.now()-msg.echo
+    if(msg.echo>0&&rtt>=0&&rtt<10000)latency=Math.round(latency?latency*.78+rtt*.22:rtt)
+    other={...raw,name:typeof raw.name==="string"?raw.name.slice(0,18):"Jugador",avatar:[0,1,2].includes(raw.avatar)?raw.avatar:0}
+    if(!shown||shown.walk!==other.walk||Math.hypot(shown.x-other.x,shown.z-other.z)>8)shown={...other}
+    else {const {x,z,a}=shown;Object.assign(shown,other,{x,z,a})}
     if (room.hosting) {
       const { x, z, a, down, speed, tool, walk } = other;
       if (
@@ -114,10 +121,18 @@ export function sync(room, v) {
   return {
     receive,
     get other() {
-      return other;
+      return shown;
+    },
+    get latency(){return latency},
+    step(dt){
+      if(!shown)return
+      const q=1-Math.exp(-17*dt)
+      shown.x+=(other.x-shown.x)*q;shown.z+=(other.z-shown.z)*q
+      const turn=other.a-shown.a
+      shown.a+=Math.atan2(Math.sin(turn),Math.cos(turn))*q
     },
     clear() {
-      other = previous = null;
+      shown=other = previous = null;echo=latency=0;
       guest.load = 0;
       lastField = 0;
     },
@@ -132,14 +147,14 @@ export function sync(room, v) {
         speed: v.speed,
         tool: v.tool,
         down: !!(v.active && v.power && v.attached),
-        walk: !!walker,
+        walk: !!walker,name:v.profile.player,avatar:v.profile.avatar,lights:!!v.lights,beacon:!!v.beacon,attached:!!v.attached,lowered:!!v.active,power:!!v.power,
       };
       if (walker) {
         pose.parkX = rig.position.x;
         pose.parkZ = rig.position.z;
         pose.parkA = rig.rotation.y;
       }
-      const state = { pose };
+      const state = { pose,stamp:performance.now(),echo };
       if (room.hosting) {
         Object.assign(state, {
           money: v.money,

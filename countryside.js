@@ -24,8 +24,8 @@ export function blocked(x, z) {
 }
 const lane = grain.clone();
 lane.repeat.set(16, 2);
-const gravel = mat(0xb9946a, 0.97, 0, { map: lane });
-for (let z of [-47, 44]) box(scene, 0, -0.022, z, 114, 0.028, 7, gravel);
+const asphalt=mat(0x515459,.8,0,{map:lane,bumpMap:lane,bumpScale:.13});const gravel = mat(0xb9946a, 0.97, 0, { map: lane });
+for (let z of [-47, 44]) box(scene, 0, -0.022, z, 114, 0.028, 7, z<0?asphalt:gravel);
 for (let x of [-35, 34]) box(scene, x, -0.024, 0, 6, 0.024, 94, gravel);
 const roofs = [];
 for (let [x, z] of [

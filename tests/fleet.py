@@ -17,6 +17,8 @@ with sync_playwright() as w:
     p.keyboard.press('p')
     click('Tractores')
     card=p.locator('#dealer .card').filter(has_text='Quadtrac')
+    card.get_by_text('Vista 3D').click(timeout=15000)
+    card.locator('canvas').screenshot(path='/tmp/showroom.jpg',timeout=30000)
     card.get_by_text('Comprar').click(timeout=5000)
     click('Especializados')
     p.locator('#dealer .card').filter(has_text='ExactEmerge').get_by_text('Comprar').click(timeout=5000)

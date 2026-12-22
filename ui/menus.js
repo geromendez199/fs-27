@@ -1,3 +1,4 @@
+import {inspect} from "./showroom.js"
 import { specs } from "../vehicleCatalog.js";
 import { maps } from "../rooms.js";
 import { avatars, paints } from "../gameState.js";
@@ -68,7 +69,11 @@ export function menus({ start, load, settings, apply, join }) {
       pending?.close();
       main();
     };
-    panel.append(status, grid);
+    const nickname=node("input"),look=node("select")
+    nickname.placeholder="Nombre público (opcional)";nickname.maxLength=18;nickname.setAttribute("aria-label","Nombre público")
+    look.setAttribute("aria-label","Aspecto")
+    avatars.forEach(([s],i)=>look.add(new Option(s,i)))
+    panel.append(status,nickname,look,grid);
     const invite = Number(location.hash.split("mapa=")[1]);
     for (const m of [...maps].sort(
       (a, b) => Number(b.id === invite) - Number(a.id === invite),
@@ -82,7 +87,7 @@ export function menus({ start, load, settings, apply, join }) {
           pending = join(m, (msg) => {
             status.textContent = msg;
             pending = null;
-          });
+          },{player:nickname.value.trim(),avatar:Number(look.value)});
         },
         m.id === invite ? "primary" : "",
       );
@@ -346,6 +351,7 @@ export function dealer(v, rig, save, refresh) {
         node("b", name + (v.current === id ? " · Activo" : "")),
         node("p", detail),
       );
+      if(specs[id])inspect(card,specs[id],v.fleet[id]?.paint||paint,asset?(asset.rent?"Alquilado":"Propio"):tab==="Usados"?"Usado":"Nuevo")
       if (tab === "Usados") {
         card.append(
           button(

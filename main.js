@@ -1,4 +1,5 @@
-import { openRoom, roomLink } from "./rooms.js";
+import {guidanceLine} from "./guideLine.js"
+import {partner} from "./remote.js";import { openRoom, roomLink } from "./rooms.js";
 import { session, sync } from "./coop.js";
 import { player, walk, toggleWalk } from "./people.js";
 import { renderFleet } from "./fleetArt.js";
@@ -24,7 +25,7 @@ import { newFarm, activate, compatible, avatars } from "./gameState.js";
 import { capture, create, read, write } from "./saveManager.js";
 import { equip, fees } from "./shopSystem.js";
 import { refresh } from "./field.js";
-import { engine, enableAudio } from "./audio.js";
+import { engine, horn, enableAudio } from "./audio.js";
 const $ = (id) => document.getElementById(id),
   dialog = document.querySelector("dialog"),
   map = $("map").getContext("2d");
@@ -160,11 +161,14 @@ const home = menus({
   settings,
   apply,
   load: launch,
-  join(map, error) {
+  join(map, error,profile) {
     return openRoom(map, {
       ready(connection) {
         room = connection;
-        launch("online", session(room));
+        const game=session(room)
+        game.v.profile.avatar=profile.avatar
+        if(profile.player)game.v.profile.player=profile.player
+        launch("online",game);
         net = sync(room, v);
       },
       receive(data) {
@@ -263,6 +267,7 @@ $("export").onclick = () => {
 };
 function leave() {
   room?.close();
+  partner(null);guidanceLine(null);engine(0);
   net = room = null;
   slot = "";
   player.root.visible = false;
@@ -334,6 +339,14 @@ $("time").onclick = () => {
 };
 setup(v, rig, notify, dialog);
 onresize = () => resize(quality);
+addEventListener("orientationchange",()=>setTimeout(onresize,230))
+addEventListener("pointerdown",enableAudio,{once:true})
+$("horn").onclick=horn
+$("beacon").onclick=()=>v.beacon=!v.beacon
+addEventListener("keydown",e=>{if(slot&&!dialog.open&&!e.repeat&&!e.ctrlKey&&!e.metaKey){
+if(e.code==="KeyJ")horn()
+if(e.code==="KeyK")$("beacon").click()
+}})
 function drive(dt, wet) {
   physics(v, rig, dt, wet);
   if (room && !room.hosting) return;
@@ -373,6 +386,7 @@ function hud({ wet, hail, season }) {
   $("hud").classList.toggle("idle", !v.current && !v.walking);
   $("hud").classList.toggle("foot", !!v.walking);
   $("walk").textContent = v.walking ? "Subir" : "Pie";
+  if(net)$("farmName").textContent=(net.other?"2/2 · "+(net.latency||"…")+" ms":"1/2 · "+room.map.name)
   $("season").textContent = seasons[season].slice(0, 3);
   $("state").textContent =
     (v.park ? "X · " : "") +
@@ -382,7 +396,11 @@ function hud({ wet, hail, season }) {
       : "Libre");
   for (let id of ["power", "cruise", "gps", "park"])
     $(id).classList.toggle("on", !!v[id]);
-  $("worker").classList.toggle("on", !!v.gps?.row);
+  $("beacon").classList.toggle("on",!!v.beacon)
+ $("rev").textContent=(v.rpm||0)+" rpm · "+Math.round(100*(v.effort||0))+"% · "+Math.round(v.heat)+" °C"
+ $("rev").classList.toggle("hot",v.heat>103)
+ $("tip").textContent=!v.attached?"E · Acoplar":!v.active?"V · Bajar":!v.power?"B · Encender":""
+ $("worker").classList.toggle("on", !!v.gps?.row);
   $("crop").textContent =
     v.load && v.chopped ? "Silaje" : crops[v.load ? v.cargo : v.seed];
 
@@ -548,7 +566,7 @@ function frame(now) {
     const weather = climate(v);
     v.moisture = T.MathUtils.damp(v.moisture, weather.wet, 0.08, dt);
     rig.visible = specs[v.current]?.kind === "combine";
-    engine(v.current && !v.walking ? settings.volume : 0, v.speed);
+    engine(settings.volume,v);
     if (v.current || v.walking) poll(v, settings.sensitivity);
     accumulator += dt;
     while (accumulator >= 1 / 60) {
@@ -557,19 +575,20 @@ function frame(now) {
       accumulator -= 1 / 60;
     }
     animate(v, dt, t);
+    guidanceLine(v.walking?null:v.gps)
     if (v.walking) walk(v, dt);
     else player.root.visible = false;
-    renderFleet(v, rig, dt, net?.other);
+    net?.step(dt);partner(net?.other,net?.latency);renderFleet(v, rig, dt, net?.other);
     net?.send(now, v.walking ? player.root : null);
     spin(dt, weather.wind);
     let { wet } = light(v.hour, t, p, weather);
     grow(room && !room.hosting ? 0 : dt, t, Math.max(wet, v.moisture), weather);
-    effects(v, dt, wet, t < working);
+    effects(v, dt, wet, t < working,net?.other);
     if (frames % 5 === 0) hud(weather);
     renderer.render(scene, camera);
     if (++frames >= 100) {
-      if (settings.quality === "auto" && now - sample > 2200 && quality > 0.8) {
-        quality -= 0.2;
+      if (settings.quality === "auto" && sample && now - sample > 1870 && quality > 0.76) {
+        quality = Math.max(.75,Math.min(devicePixelRatio,quality)-.15);
         resize(quality);
       }
       sample = now;

@@ -51,6 +51,17 @@ La señalización usa PeerJS Cloud. Los datos viajan por WebRTC entre jugadores 
 
 ## Sistemas
 
+## Pulido de esta versión
+
+- Las máquinas procedurales ahora tienen cabina, interior, volante, asiento, espejos, escalones, guardabarros, luces, escape, contrapeso, enganche y materiales de chapa con clearcoat. Las orugas del Quadtrac incluyen bogies y rodillos. Los implementos muestran bastidor, tolvas, discos y botalón reticulado.
+- El audio se activa con la primera interacción e incluye motor según RPM y carga, arranque en frío, hidráulica, cosechadora, bocina, baliza, alarmas y ambiente de día o noche. `J` activa la bocina y `K` la baliza.
+- El terreno usa bump maps procedurales, surcos más marcados, barro húmedo, caminos diferenciados, niebla cálida, nubes animadas, golden hour y sombra suave. Cultivos y partículas usan instancing para limitar el costo de render.
+- El concesionario tiene comparación de potencia, fiabilidad, tracción y consumo, etiquetas de nuevo/usado y un botón Vista 3D con rotación por arrastre. El HUD muestra RPM, carga, temperatura y la siguiente acción contextual.
+- GPS y ayudante dibujan una línea de guía sobre el lote. La cámara de cabina adapta su posición al tipo de máquina y la resolución se ajusta en resize y orientación para pantallas Retina.
+- En cooperativo se interpolan posiciones, luces, baliza, estado del implemento, partículas de trabajo, nombre, avatar y latencia. La sala intenta reconectar durante unos segundos después de una desconexión.
+
+Las métricas de rendimiento disponibles en esta iteración se tomaron con Chromium y SwiftShader. La escena de arranque bajó de aproximadamente 383.596 a 213.034 triángulos por cuadro en ese entorno. Safari/WebKit no pudo ejecutarse en el contenedor porque faltan bibliotecas GTK del sistema, por lo que la compatibilidad con Safari se mantiene por APIs estándar y debe validarse en un dispositivo Apple real.
+
 - core, sky, climate y terrain gestionan el render, las estaciones y la pendiente.
 - field usa celdas de dos metros, crecimiento e instancias de cultivo. La cebada, el trigo, el maíz y el arroz comparten un modelo vegetal simplificado.
 - drive, guidance y camera convierten teclado, tacto y mando en dirección y velocidad. El ayudante cubre una pasada. Girar o frenar cancela la asistencia.
