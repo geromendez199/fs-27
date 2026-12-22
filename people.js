@@ -24,10 +24,19 @@ export function person() {
     limbs.push({ leg, arm, s });
   }
   let phase = 0;
+  let external = null;
   return {
     root,
+    useExternal(model) {
+      external = model;
+      root.add(model);
+      model.scale.setScalar(0.9);
+      model.position.set(0, 0, 0);
+      hips.visible = false;
+    },
     step(speed, dt, avatar) {
       root.visible = true;
+      if (external) external.visible = true;
       cloth.color.set(avatars[avatar][1]);
       phase += dt * speed * 3.6;
       hips.position.y =
