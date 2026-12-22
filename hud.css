@@ -16,6 +16,14 @@ body {
 body > canvas {
   display: block;
 }
+body::after {
+  content: "";
+  position: fixed;
+  inset: 0;
+  pointer-events: none;
+  z-index: 2;
+  background: radial-gradient(ellipse at center, transparent 52%, #05120f1a 100%);
+}
 header,
 aside,
 section,

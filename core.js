@@ -7,11 +7,14 @@ export const renderer = new T.WebGLRenderer({
   powerPreference: "high-performance",
 });
 document.body.prepend(renderer.domElement);
+renderer.outputColorSpace = T.SRGBColorSpace;
+renderer.useLegacyLights = false;
 renderer.shadowMap.enabled = true;
 renderer.shadowMap.type = T.PCFSoftShadowMap;
 renderer.toneMapping = T.ACESFilmicToneMapping;
 export function resize(scale = 1.4) {
-  renderer.setPixelRatio(Math.min(devicePixelRatio, scale));
+  const dpr = Number.isFinite(devicePixelRatio) ? devicePixelRatio : 1;
+  renderer.setPixelRatio(Math.min(dpr, scale, 1.5));
   renderer.setSize(innerWidth, innerHeight);
   camera.aspect = innerWidth / innerHeight;
   camera.fov = camera.aspect < 1 ? 68 : 52;

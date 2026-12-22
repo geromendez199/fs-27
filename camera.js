@@ -58,7 +58,8 @@ export function follow(v, rig, dt, t) {
     previous !== v.camera || cab ? 1 : 1 - Math.exp(-7 * dt),
   );
   const p = camera.position;
-  p.y = Math.max(p.y, altitude(p.x, p.z) + 0.55);
+  // Keep the camera above slopes and avoid clipping the terrain on Retina/mobile.
+  p.y = Math.max(p.y, altitude(p.x, p.z) + (cab ? 0.18 : 0.55));
   previous = v.camera;
   target.set(
     0,
@@ -71,6 +72,7 @@ export function follow(v, rig, dt, t) {
     (v.shake || 1) *
     v.rough *
     Math.min(0.065, Math.abs(v.speed) * 0.012);
+  target.y = Math.max(target.y, altitude(target.x, target.z) + 0.32);
   camera.lookAt(target);
 }
 
