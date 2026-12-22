@@ -36,10 +36,10 @@ let sky = new T.Mesh(
   new T.ShaderMaterial({
     side: T.BackSide,
     depthWrite: false,
-    uniforms: { zenith: top, horizon: edge },
+    uniforms: { zenith: top, horizon: edge, sun: { value: new T.Vector3(0, 1, 0) }, haze: { value: 0.5 } },
     vertexShader:
       "varying vec3 v;void main(){v=position;gl_Position=projectionMatrix*modelViewMatrix*vec4(position,1.);}",
-    fragmentShader: `varying vec3 v;uniform vec3 zenith,horizon;void main(){gl_FragColor=vec4(mix(horizon,zenith,smoothstep(0.,.38,normalize(v).y)),1.);
+    fragmentShader: `varying vec3 v;uniform vec3 zenith,horizon,sun;uniform float haze;void main(){vec3 dir=normalize(v);float elev=smoothstep(-.08,.55,dir.y);vec3 sky=mix(horizon,zenith,elev);float rayleigh=pow(max(0.,1.-abs(dir.y)),2.2);sky+=vec3(.14,.18,.23)*rayleigh*haze;float disk=pow(max(0.,dot(dir,normalize(sun))),420.);float halo=pow(max(0.,dot(dir,normalize(sun))),18.)*.18;sky+=vec3(1.,.58,.25)*(disk+halo);gl_FragColor=vec4(sky,1.);
  #include <tonemapping_fragment>
  #include <colorspace_fragment>
  }`,
@@ -115,6 +115,8 @@ export function light(hour, t, pos, { wet, hail, wind, season, blend }) {
   sky.position.copy(camera.position);
   clouds.material.opacity=d*.51;clouds.material.color.copy(edge.value);clouds.rotation.y = t * 0.006 + 0.03 * Math.sin(t * 0.09) * wind;
   let dir = new T.Vector3(-Math.cos(a) * 0.55, h, -1.15).normalize();
+  sky.material.uniforms.sun.value.copy(dir);
+  sky.material.uniforms.haze.value = 0.42 + wet * 0.5;
   disc.position.copy(camera.position).addScaledVector(dir, 190);
   flare.position.copy(disc.position);
   moon.position.copy(camera.position).addScaledVector(dir, -188);

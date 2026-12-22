@@ -121,7 +121,12 @@ for (let y = 0; y < height; y++)
 const env = new T.DataTexture(pixels, width, height, T.RGBAFormat, T.FloatType);
 env.mapping = T.EquirectangularReflectionMapping;
 env.needsUpdate = true;
-scene.environment = env;
+// Filter the procedural probe once so clearcoat, glass and metal use a stable
+// prefiltered environment on WebGL 1/2 and WebKit as well.
+const pmrem = new T.PMREMGenerator(renderer);
+scene.environment = pmrem.fromEquirectangular(env).texture;
+pmrem.dispose();
+env.dispose();
 export function contact(parent, x, z, w, l) {
   const patch = mesh(
     parent,

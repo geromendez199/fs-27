@@ -129,6 +129,7 @@ function windy(m,billboard=false) {m.customProgramCacheKey=()=>billboard?"crop":
         "#include <begin_vertex>\ntransformed.x+=gust*.09*position.y*sin(uTime*2.+instanceMatrix[3].x*1.7+instanceMatrix[3].z);",
       );
     if(billboard)shader.vertexShader=shader.vertexShader.replace("#include <begin_vertex>","#include <begin_vertex>\nvec2 right=normalize(vec2(viewMatrix[0][0],viewMatrix[2][0])+vec2(.00001));transformed.xz=right*position.x;")
+    shader.fragmentShader=shader.fragmentShader.replace("#include <opaque_fragment>","float backlight=pow(max(0.0,1.0-dot(normalize(vNormal),vec3(0.2,0.8,0.35))),2.0);diffuseColor.rgb+=vec3(0.06,0.12,0.025)*backlight;\n#include <opaque_fragment>")
   };
   return m;
 }

@@ -110,6 +110,7 @@ const stressed=v.effort>.76||["mf1805","ih1468","f8000"].includes(v.current)
       continue;
     }
     let scale = 1.8 * Math.sin(a.life * 2.2);
+    if (a.kind === 0) scale *= 0.72 + 0.3 * Math.sin((a.life + a.pos.x) * 7);
     if (a.kind === 3) place(splashes, splashes.count++, x, y, z, 1, 1, 1);
     else if (a.kind === 4)
       place(smoke, smoke.count++, x, y, z, scale, scale, 1, rig.rotation.y);
