@@ -9,6 +9,7 @@ import { modes } from "../farm.js";
 import { deviceProfile, profileLabel } from "../deviceProfile.js";
 import { fields } from "../fieldsCatalog.js";
 import { createContracts, acceptContract } from "../contracts.js";
+import { mapsCatalog } from "../mapsCatalog.js";
 const $ = (id) => document.getElementById(id);
 function node(tag, text = "", cls = "") {
   const el = document.createElement(tag);
@@ -102,10 +103,12 @@ export function menus({ start, load, settings, apply, join }) {
     show("Nueva partida");
     const form = node("form");
     form.innerHTML =
-      '<label>Granja<input required maxlength="32" name="farm" placeholder="El Molino" autocomplete="off"></label><label>Jugador<input required maxlength="32" name="player" placeholder="Tu nombre" autocomplete="off"></label><label>Aspecto</label><div class="choices"></div><label>Modo<select name="mode"></select></label><p></p><button class="primary">Crear partida</button>';
+      '<label>Granja<input required maxlength="32" name="farm" placeholder="El Molino" autocomplete="off"></label><label>Jugador<input required maxlength="32" name="player" placeholder="Tu nombre" autocomplete="off"></label><label>Mapa<select name="map"></select></label><label>Aspecto</label><div class="choices"></div><label>Modo<select name="mode"></select></label><p></p><button class="primary">Crear partida</button>';
     let avatar = 0;
     const choices = form.querySelector(".choices"),
-      mode = form.elements.mode;
+      mode = form.elements.mode,
+      mapSelect = form.elements.map;
+    mapsCatalog.forEach((map) => mapSelect.add(new Option(`${map.name} · ${map.region}`, map.id)));
     avatars.forEach(([name, color], i) => {
       const b = button(
         name,
@@ -136,7 +139,7 @@ export function menus({ start, load, settings, apply, join }) {
           return;
         }
       start(
-        { farm: farm.value.trim(), player: player.value.trim(), avatar },
+        { farm: farm.value.trim(), player: player.value.trim(), avatar, mapId: mapSelect.value },
         mode.selectedIndex,
       );
     };

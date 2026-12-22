@@ -139,6 +139,8 @@ export function newFarm(profile, mode) {
     store: false,
     moisture: 0.16,
     contracts: [],
+    mapId: profile.mapId || "riverbend",
+    settings: { seasons: true, cropDamage: true, limeRequired: true, daysPerMonth: 3, timeScale: 1 },
   };
   delete v.position;
   delete v.angle;
