@@ -26,6 +26,7 @@ import { capture, create, read, write } from "./saveManager.js";
 import { equip, fees } from "./shopSystem.js";
 import { refresh } from "./field.js";
 import { engine, horn, enableAudio } from "./audio.js";
+import { loadWorldAssets } from "./modelLoader.js";
 import { deviceProfile, presetFor, profileLabel } from "./deviceProfile.js";
 const $ = (id) => document.getElementById(id),
   dialog = document.querySelector("dialog"),
@@ -62,6 +63,7 @@ function apply() {
   } catch {}
 }
 apply();
+loadWorldAssets();
 function notify(msg) {
   $("note").textContent = msg;
   hint = t + 4;

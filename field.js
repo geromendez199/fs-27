@@ -158,7 +158,7 @@ const furrows = texture((g, n) => {
     g.fillRect(rand() * n, rand() * n, 2, 3);
   }
 },512);
-const dry = mat(0xad7d48, 0.96, 0, {
+export const dry = mat(0xad7d48, 0.96, 0, {
     map: grain,
     bumpMap: grain,
     bumpScale: 0.16,

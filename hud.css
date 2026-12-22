@@ -24,6 +24,20 @@ body::after {
   z-index: 2;
   background: radial-gradient(ellipse at center, transparent 52%, #05120f1a 100%);
 }
+html[data-assets="loading"]::before {
+  content: "Cargando entorno 3D…";
+  position: fixed;
+  z-index: 20;
+  top: max(14px, env(safe-area-inset-top));
+  left: 50%;
+  transform: translateX(-50%);
+  padding: 7px 12px;
+  border-radius: 999px;
+  color: #e8f6e9;
+  background: #10231dcc;
+  backdrop-filter: blur(12px);
+  font-size: 11px;
+}
 header,
 aside,
 section,
