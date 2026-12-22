@@ -27,7 +27,8 @@ canvas.onpointermove = (e) => {
 canvas.onlostpointercapture = () => (drag = null);
 canvas.onwheel = (e) => {
   e.preventDefault();
-  zoom = T.MathUtils.clamp(zoom + e.deltaY * 0.014, 6, 24);
+  const delta = Math.max(-80, Math.min(80, e.deltaY * (e.deltaMode === 1 ? 16 : 1)));
+  zoom = T.MathUtils.clamp(zoom + delta * 0.014, 6, 24);
 };
 canvas.ondblclick = () => {
   orbit=yaw = -0.41;

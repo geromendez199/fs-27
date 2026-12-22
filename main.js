@@ -26,6 +26,7 @@ import { capture, create, read, write } from "./saveManager.js";
 import { equip, fees } from "./shopSystem.js";
 import { refresh } from "./field.js";
 import { engine, horn, enableAudio } from "./audio.js";
+import { deviceProfile, presetFor, profileLabel } from "./deviceProfile.js";
 const $ = (id) => document.getElementById(id),
   dialog = document.querySelector("dialog"),
   map = $("map").getContext("2d");
@@ -34,6 +35,8 @@ const v = newFarm({ farm: "El Molino", player: "", avatar: 0 }, 0),
   p = rig.position;
 const tools = ["Cosechar", "Arar", "Sembrar", "Pulverizar", "Remolque"];
 const settings = { quality: "auto", volume: 25, sensitivity: 100 };
+document.documentElement.classList.toggle("touch-device", deviceProfile.touch);
+document.documentElement.classList.toggle("desktop-device", !deviceProfile.touch);
 try {
   Object.assign(settings, JSON.parse(localStorage.getItem("fs27-settings")));
 } catch {}
@@ -49,9 +52,10 @@ let slot = "",
   pan = 0,
   toast;
 function apply() {
-  quality =
-    settings.quality === "low" ? 0.78 : settings.quality === "high" ? 1.8 : 1.4;
-  renderer.shadowMap.enabled = settings.quality !== "low";
+  const preset = presetFor(settings.quality);
+  quality = preset.pixelRatio;
+  renderer.shadowMap.enabled = settings.quality !== "save";
+  renderer.shadowMap.mapSize?.set(preset.shadow, preset.shadow);
   resize(quality);
   try {
     localStorage.setItem("fs27-settings", JSON.stringify(settings));

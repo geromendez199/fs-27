@@ -12,9 +12,18 @@ renderer.useLegacyLights = false;
 renderer.shadowMap.enabled = true;
 renderer.shadowMap.type = T.PCFSoftShadowMap;
 renderer.toneMapping = T.ACESFilmicToneMapping;
+renderer.domElement.addEventListener("webglcontextlost", (event) => {
+  event.preventDefault();
+  document.documentElement.dataset.webgl = "lost";
+});
+renderer.domElement.addEventListener("webglcontextrestored", () => {
+  document.documentElement.dataset.webgl = "restored";
+  resize();
+});
+renderer.domElement.addEventListener("contextmenu", (event) => event.preventDefault());
 export function resize(scale = 1.4) {
   const dpr = Number.isFinite(devicePixelRatio) ? devicePixelRatio : 1;
-  renderer.setPixelRatio(Math.min(dpr, scale, 1.5));
+  renderer.setPixelRatio(Math.min(dpr, scale, 2));
   renderer.setSize(innerWidth, innerHeight);
   camera.aspect = innerWidth / innerHeight;
   camera.fov = camera.aspect < 1 ? 68 : 52;

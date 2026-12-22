@@ -418,6 +418,8 @@ dialog.online #dealer {
 #panel,dialog,article,header,aside,section{background-image:linear-gradient(140deg,#f6ffe90c,transparent 58%);box-shadow:0 8px 36px #071b1826,inset 0 1px #ffffff15}
 #home.landing #panel{box-shadow:none}
 #panel>button,button{transition:background-color .16s,transform .15s;touch-action:manipulation}
+.desktop-device .drive{display:none}
+html[data-webgl="lost"]::before{content:"Recuperando la GPU…";position:fixed;z-index:30;inset:0;display:grid;place-items:center;background:#091713e8;color:#fff;font-size:18px}
 button:active{transform:scale(.97)}
 button:focus-visible,input:focus-visible{outline:2px solid #fed676;outline-offset:2px}
 dialog{width:min(620px,95vw);padding:clamp(13px,3vw,28px);scrollbar-width:thin}
