@@ -45,3 +45,20 @@ Se descargaron modelos GLB livianos para el entorno y referencias visuales agrí
 - `cattle_feedlot.glb`
 
 Los mods de KingMods y de otros portales de Farming Simulator no se redistribuyen automáticamente. Cada mod puede tener licencia propia, restricciones de reempaquetado, assets de marcas o enlaces de descarga que no autorizan integrarlo en FS-27. Para incorporarlos legalmente haría falta una licencia explícita del autor o que el archivo indique una licencia compatible.
+
+## Vehículos, animales y personaje CC0
+
+Fuente: [mintdotgg/free-3d-models](https://github.com/mintdotgg/free-3d-models), licencia CC0-1.0. Todos los archivos fueron seleccionados del `catalog.json` y están por debajo de 2 MB.
+
+- `blue-pickup-truck.glb` · referencia visual para Raptor.
+- `compact-pickup-truck.glb` · referencia visual para Hilux.
+- `black-city-car.glb` · referencia visual para Yaris.
+- `low-poly-tractor.glb` · fallback agrícola adicional.
+- `farmer-in-overalls.glb` · personaje de granjero.
+- `dorper-sheep.glb`, `berkshire-pig.glb`, `farm-chicken.glb` · animales de corral.
+
+Fuente: [trebeljahr/quaternius-showcase](https://github.com/trebeljahr/quaternius-showcase), licencia MIT del showcase y assets gratuitos de Quaternius.
+
+- `cow.glb`, `bull.glb`, `horse.glb`, `alpaca.glb` · animales de estancia.
+
+Estos assets se cargan como props reales del mundo y tienen normalización de escala, base Y=0, sombras, reflejos y fallback procedural. La simulación de conducción continúa usando las máquinas del catálogo original.

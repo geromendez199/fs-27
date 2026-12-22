@@ -11,6 +11,23 @@ export const catalogModels = {
   jd8r: "./models/cc0-agri/tractor_with_grain_cart.glb",
   fendt: "./models/cc0-agri/tractor_with_open_planter.glb",
   r4045: "./models/cc0-agri/self_propelled_sprayer.glb",
+  raptor: "./models/extra-props/blue-pickup-truck.glb",
+  hilux: "./models/extra-props/compact-pickup-truck.glb",
+  yaris: "./models/extra-props/black-city-car.glb",
+  tractorFallback: "./models/extra-props/low-poly-tractor.glb",
+};
+export const agriPropsMapping = {
+  raptor: "blue-pickup-truck.glb",
+  hilux: "compact-pickup-truck.glb",
+  yaris: "black-city-car.glb",
+  farmer: "farmer-in-overalls.glb",
+  cows: "cow.glb",
+  bulls: "bull.glb",
+  horses: "horse.glb",
+  alpacas: "alpaca.glb",
+  pigs: "berkshire-pig.glb",
+  sheep: "dorper-sheep.glb",
+  chickens: "farm-chicken.glb",
 };
 const textures = new T.TextureLoader();
 
@@ -62,6 +79,10 @@ export function loadCatalogAsset(id, options) {
   const url = catalogModels[id];
   return url ? loadModel(url, options) : Promise.reject(Error("procedural fallback"));
 }
+export function loadExtraProp(name, options) {
+  const file = agriPropsMapping[name];
+  return file ? loadModel(`./models/extra-props/${file}`, options) : Promise.reject(Error("unknown extra prop"));
+}
 
 export async function loadWorldAssets() {
   useTexture(groundMaterial, "./textures/grass_ground.jpg", { repeat: 10, roughness: 0.96 });
@@ -80,6 +101,16 @@ export async function loadWorldAssets() {
     ["./models/cc0-agri/machinery_shed_workshop.glb", [45, 0, -47], 12],
     ["./models/cc0-agri/grain_silo_battery.glb", [28, 0, -38], 10],
     ["./models/cc0-agri/silo_bag.glb", [8, 0, 33], 5],
+    ["./models/extra-props/blue-pickup-truck.glb", [39, 0, 24], 4.6],
+    ["./models/extra-props/compact-pickup-truck.glb", [46, 0, 27], 4.4],
+    ["./models/extra-props/black-city-car.glb", [44, 0, -40], 3.6],
+    ["./models/extra-props/farmer-in-overalls.glb", [3, 0, 24], 1.9],
+    ["./models/extra-props/cow.glb", [-42, 0, 40], 1.8],
+    ["./models/extra-props/bull.glb", [-38, 0, 42], 1.9],
+    ["./models/extra-props/horse.glb", [-34, 0, 43], 1.6],
+    ["./models/extra-props/berkshire-pig.glb", [-39, 0, 47], 1.3],
+    ["./models/extra-props/dorper-sheep.glb", [-35, 0, 47], 1.25],
+    ["./models/extra-props/farm-chicken.glb", [-32, 0, 46], 0.7],
   ];
   document.documentElement.dataset.assets = "loading";
   const loaded = await Promise.allSettled(
