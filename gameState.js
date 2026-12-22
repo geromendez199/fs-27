@@ -6,6 +6,7 @@ import {
   specs,
 } from "./vehicleCatalog.js";
 import { modes } from "./farm.js";
+import { fields } from "./fieldsCatalog.js";
 /** @typedef {{farm:string,player:string,avatar:number}} Profile */
 /** @typedef {{position:number[],angle:number,paint:string,fuel:number,dirt:number,wear:number,capacity:number,load:number,cargo:number,tool:number,attached:boolean,active:boolean,power:boolean,lights:boolean,hold:boolean,heat:number,battery:number,hydraulic:number,dual:boolean,weight:boolean,chopped:boolean,hours:number}} Machine */
 /** @typedef {{profile:Profile,mode:number,day:number,hour:number,stock:number[],current:string,assets:Record<string,{rent:number,used?:boolean}>,fleet:Record<string,Machine>,land:boolean[],owned:boolean,seeds:number,fertilizer:number,money:number,moisture:number,goods:Record<string,number>,flour:number,seed:number,store:boolean,debt:boolean,camera:number} & Omit<Machine,"position"|"angle"|"paint">} Farm */
@@ -128,7 +129,7 @@ export function newFarm(profile, mode) {
     stock: Array(9).fill(0),
     seeds: basic ? 400 : 0,
     fertilizer: basic ? 100 : 0,
-    land: basic ? [true, true, true, false] : [false, false, false, false],
+    land: fields.map((_, i) => basic ? i < 4 : false),
     owned: basic,
     money: modes[mode].money,
     current: basic ? "combine" : "",
@@ -137,6 +138,7 @@ export function newFarm(profile, mode) {
     debt: false,
     store: false,
     moisture: 0.16,
+    contracts: [],
   };
   delete v.position;
   delete v.angle;

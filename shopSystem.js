@@ -7,6 +7,7 @@ import {
   compatible,
   paints,
 } from "./gameState.js";
+import { fields } from "./fieldsCatalog.js";
 /** @typedef {{id:string,name:string,cost:number,group:string,detail:string}} Item */
 /** @type {Item[]} */
 export const catalog = [...vehicles, ...toolsDB]
@@ -37,13 +38,7 @@ export const catalog = [...vehicles, ...toolsDB]
       ["seeds", "Semillas", 85, "Insumos", "200 dosis"],
       ["fertilizer", "Fertilizante", 60, "Insumos", "100 dosis"],
       ["fuel", "Combustible", 20, "Insumos", "Llenar el tanque activo"],
-      ...[1, 2, 3, 4].map((n) => [
-        "lot" + n,
-        "Parcela " + n,
-        620,
-        "Campos",
-        "Franja " + n + " de oeste a este · 320 m²",
-      ]),
+      ...fields.map((field) => [field.id, field.name, field.price, "Campos", `${field.zone} · ${field.hectares} ha · ${field.crop} · ${field.state}`]),
     ].map(([id, name, cost, group, detail]) => ({
       id: String(id),
       name: String(name),

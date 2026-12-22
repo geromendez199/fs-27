@@ -25,7 +25,7 @@ import { newFarm, activate, compatible, avatars } from "./gameState.js";
 import { capture, create, read, write } from "./saveManager.js";
 import { equip, fees } from "./shopSystem.js";
 import { refresh } from "./field.js";
-import { engine, horn, enableAudio } from "./audio.js";
+import { engine, horn, enableAudio, setAudioLevels } from "./audio.js";
 import { loadWorldAssets, loadExtraProp } from "./modelLoader.js";
 import { deviceProfile, presetFor, profileLabel } from "./deviceProfile.js";
 const $ = (id) => document.getElementById(id),
@@ -35,7 +35,7 @@ const initial = cells.map((c) => ({ ...c, crop: 0, fed: false }));
 const v = newFarm({ farm: "El Molino", player: "", avatar: 0 }, 0),
   p = rig.position;
 const tools = ["Cosechar", "Arar", "Sembrar", "Pulverizar", "Remolque"];
-const settings = { quality: "auto", volume: 25, sensitivity: 100 };
+const settings = { quality: "auto", volume: 25, engineVolume: 100, ambientVolume: 100, sensitivity: 100 };
 document.documentElement.classList.toggle("touch-device", deviceProfile.touch);
 document.documentElement.classList.toggle("desktop-device", !deviceProfile.touch);
 try {
@@ -52,12 +52,25 @@ let slot = "",
   sample = 0,
   pan = 0,
   toast;
+let diagnostics = null;
+addEventListener("keydown", (event) => {
+  if (event.code !== "F3" || /INPUT|TEXTAREA|SELECT/.test(event.target?.tagName)) return;
+  event.preventDefault();
+  if (!diagnostics) {
+    diagnostics = document.createElement("output");
+    diagnostics.id = "diagnostics";
+    diagnostics.style.cssText = "position:fixed;top:12px;left:12px;z-index:20;padding:8px 10px;border-radius:10px;background:#101820cc;color:#d8f4e4;font:12px ui-monospace,monospace;pointer-events:none";
+    document.body.append(diagnostics);
+  }
+  diagnostics.hidden = !diagnostics.hidden;
+});
 function apply() {
   const preset = presetFor(settings.quality);
   quality = preset.pixelRatio;
   renderer.shadowMap.enabled = settings.quality !== "save";
   renderer.shadowMap.mapSize?.set(preset.shadow, preset.shadow);
   resize(quality);
+  setAudioLevels({ master: settings.volume / 100, engine: settings.engineVolume / 100, ambient: settings.ambientVolume / 100 });
   try {
     localStorage.setItem("fs27-settings", JSON.stringify(settings));
   } catch {}
@@ -534,6 +547,7 @@ let accumulator = 0;
 function frame(now) {
   const dt = Math.max(0.001, Math.min(0.066, (now - last) / 1000));
   last = now;
+  if (diagnostics && !diagnostics.hidden) diagnostics.textContent = `FPS ${Math.round(1 / dt)} · draw ${renderer.info.render.calls} · tris ${renderer.info.render.triangles} · geo ${renderer.info.memory.geometries} · tex ${renderer.info.memory.textures}`;
   if (!slot && !document.hidden) {
     pan += dt;
     rig.visible = true;

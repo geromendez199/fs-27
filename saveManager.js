@@ -10,7 +10,9 @@ import {
   avatars,
   syncMachine,
 } from "./gameState.js";
+import { fields } from "./fieldsCatalog.js";
 const prefix = "fs27-save-";
+export const saveVersion = 4;
 const legacy = ["fs27-v1", "fs27-mode-1", "fs27-mode-2", "fs27-mode-3"];
 const fail = () => {
   throw Error("Respaldo inválido o incompatible");
@@ -33,6 +35,9 @@ export function validate(data) {
   const { v, field, tracks } = data;
   if (v.stock?.length === 4 && Array.isArray(v.stock))
     v.stock.push(0, 0, 0, 0, 0);
+  if (Array.isArray(v.land) && v.land.length < fields.length)
+    v.land.push(...Array(fields.length - v.land.length).fill(false));
+  v.contracts ??= [];
   if (
     !num(data.date, 8640000000000000) ||
     !["owned", "debt", "store"].every((k) => typeof v[k] === "boolean") ||
@@ -50,7 +55,7 @@ export function validate(data) {
     !v.stock.every((n) => n >= 0) ||
     ![v.flour, v.seeds, v.fertilizer].every((n) => num(n)) ||
     !Array.isArray(v.land) ||
-    v.land.length !== 4 ||
+    v.land.length !== fields.length ||
     !v.land.every((n) => typeof n === "boolean") ||
     v.owned !== v.land.some(Boolean)
   )
@@ -153,6 +158,7 @@ export function capture(v, cells, rig, tracks) {
   syncMachine(v, rig);
   return {
     version: 3,
+    saveVersion,
     date: Date.now(),
     v,
     tracks,
@@ -199,10 +205,20 @@ export function migrate(data, mode) {
   });
 }
 export function read(id) {
-  return validate(JSON.parse(localStorage.getItem(prefix + id)));
+  const raw = localStorage.getItem(prefix + id) || localStorage.getItem(prefix + id + "-backup");
+  return validate(JSON.parse(raw));
 }
 export function write(id, data) {
-  localStorage.setItem(prefix + id, JSON.stringify(validate(data)));
+  const checked = validate(data);
+  const payload = JSON.stringify({ ...checked, saveVersion, timestamp: Date.now() });
+  JSON.parse(payload);
+  try {
+    localStorage.setItem(prefix + id + "-backup", payload);
+    localStorage.setItem(prefix + id, payload);
+  } catch (error) {
+    if (error?.name === "QuotaExceededError") throw Error("Almacenamiento lleno · exportá la partida como JSON");
+    throw error;
+  }
 }
 export function list() {
   const slots = [];
@@ -214,7 +230,7 @@ export function list() {
       } catch {}
   }
   for (const key of Object.keys(localStorage))
-    if (key.startsWith(prefix)) {
+    if (key.startsWith(prefix) && !key.endsWith("-backup")) {
       const id = key.slice(prefix.length);
       try {
         const { v, date } = read(id);

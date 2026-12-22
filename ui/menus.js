@@ -7,6 +7,8 @@ import { catalog, quote, fees, transact } from "../shopSystem.js";
 import { seasons } from "../climate.js";
 import { modes } from "../farm.js";
 import { deviceProfile, profileLabel } from "../deviceProfile.js";
+import { fields } from "../fieldsCatalog.js";
+import { createContracts, acceptContract } from "../contracts.js";
 const $ = (id) => document.getElementById(id);
 function node(tag, text = "", cls = "") {
   const el = document.createElement(tag);
@@ -203,9 +205,9 @@ export function menus({ start, load, settings, apply, join }) {
     show("Ajustes");
     const box = node("div");
     box.innerHTML =
-      '<label>Calidad gráfica<select id="quality"><option value="auto">Auto</option><option value="save">Ahorro</option><option value="medium">Medio</option><option value="high">Alto</option><option value="ultra">Ultra</option></select></label><label>Volumen del motor<input id="volume" type="range" min="0" max="100"></label><label>Respuesta de dirección<input id="sensitivity" type="range" min="50" max="150"></label><p>Perfil detectado · ' + profileLabel() + ' · ' + deviceProfile.cores + ' núcleos · ' + (deviceProfile.touch ? 'táctil' : 'teclado/ratón') + '</p><p>WASD o flechas · P tienda · Esc pausa · X freno · C crucero · G GPS · H ayudante · Tab cámaras</p>';
+      '<label>Calidad gráfica<select id="quality"><option value="auto">Auto</option><option value="save">Ahorro</option><option value="medium">Medio</option><option value="high">Alto</option><option value="ultra">Ultra</option></select></label><label>Volumen general<input id="volume" type="range" min="0" max="100"></label><label>Volumen motor<input id="engineVolume" type="range" min="0" max="100"></label><label>Volumen ambiente<input id="ambientVolume" type="range" min="0" max="100"></label><label>Respuesta de dirección<input id="sensitivity" type="range" min="50" max="150"></label><p>Perfil detectado · ' + profileLabel() + ' · ' + deviceProfile.cores + ' núcleos · ' + (deviceProfile.touch ? 'táctil' : 'teclado/ratón') + '</p><p>WASD o flechas · P tienda · Esc pausa · X freno · C crucero · G GPS · H ayudante · Tab cámaras · M mute</p>';
     panel.append(box);
-    for (const id of ["quality", "volume", "sensitivity"]) {
+    for (const id of ["quality", "volume", "engineVolume", "ambientVolume", "sensitivity"]) {
       $(id).value = settings[id];
       $(id).oninput = () => {
         settings[id] = id === "quality" ? $(id).value : Number($(id).value);

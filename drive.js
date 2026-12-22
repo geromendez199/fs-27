@@ -7,6 +7,8 @@ import { guide, startRow } from "./guidance.js";
 import { T } from "./core.js";
 import { altitude } from "./terrain.js";
 import { surface } from "./field.js";
+import { inputConfig, radialDeadzone } from "./inputConfig.js";
+import { toggleMute } from "./audio.js";
 const { clamp, damp } = T.MathUtils;
 const actions = {
   KeyC: "cruise",
@@ -25,6 +27,7 @@ const actions = {
   KeyE: "attach",
   Tab: "view",
   KeyR: "tool",
+  KeyM: "mute",
 };
 const alias = {
   KeyW: "ArrowUp",
@@ -79,7 +82,8 @@ export function setup(v, rig, notify, dialog) {
     if (id || /^Digit[123]$/.test(e.code)) {
       e.preventDefault();
       if (!e.repeat) {
-        if (id) $(id).click();
+        if (id === "mute") toggleMute();
+        else if (id) $(id)?.click();
         else v.camera = Number(e.code.slice(-1)) - 1;
       }
       return;
@@ -149,16 +153,15 @@ export function setup(v, rig, notify, dialog) {
 }
 export function poll(v, sensitivity = 100) {
   const pad = Array.from(navigator.getGamepads?.() || []).find(Boolean);
-  let analog = pad?.axes[0] || 0;
+  let analog = radialDeadzone(pad?.axes[0] || 0);
   turn =
     Number(keys.has("ArrowLeft")) -
     Number(keys.has("ArrowRight")) -
-    (Math.abs(analog) > 0.12 ? analog : 0);
+    analog;
   throttle = Number(keys.has("ArrowUp")) - Number(keys.has("ArrowDown"));
   if (pad) {
     throttle += (pad.buttons[7]?.value || 0) - (pad.buttons[6]?.value || 0);
-    if (pad.mapping !== "standard" && Math.abs(pad.axes[1]) > 0.12)
-      throttle -= pad.axes[1];
+    if (pad.mapping !== "standard") throttle -= radialDeadzone(pad.axes[1] || 0);
     const ids = ["power", "park", "active", "view", "tool", "gps"];
     if (!v.walking)
       ids.forEach((id, i) => {
@@ -167,7 +170,7 @@ export function poll(v, sensitivity = 100) {
     buttons = pad.buttons.map((b) => b.pressed);
   } else buttons = [];
   sensitivityFactor = sensitivity / 100;
-  turn *= Math.min(1, sensitivityFactor);
+  turn *= Math.min(1, sensitivityFactor) * inputConfig.steeringSensitivity;
   if (throttle < 0 || (Math.abs(turn) > 0.1 && v.gps)) {
     v.cruise = 0;
     v.gps = null;
@@ -196,11 +199,12 @@ export function physics(v, rig, dt, wet) {
   if (v.gps) steering = guide(v, p, a);
   if (v.cruise && !input)
     input = clamp((Math.min(max, v.cruise) - v.speed) * 1.6, 0, 1);
+  const steeringRate = Math.abs(steering) > 0.01 ? inputConfig.steeringSpeed : inputConfig.returnSpeed;
   v.steer = damp(
     v.steer,
     (clamp(steering, -1, 1) * (v.current === "tractor" ? 0.73 : 0.65)) /
       (1 + 0.012 * speed * speed),
-    (8/(1+speed*.033)) * sensitivityFactor,
+    (steeringRate/(1+speed*.033)) * sensitivityFactor,
     dt,
   );
   const ratio = speed / (input < 0 ? Math.min(max, 4) : max);
