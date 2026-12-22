@@ -31,7 +31,11 @@ export function person() {
       external = model;
       root.add(model);
       model.scale.setScalar(0.9);
-      model.position.set(0, 0, 0);
+      model.rotation.y = Math.PI;
+      const bounds = new T.Box3().setFromObject(model);
+      model.position.y -= bounds.min.y;
+      model.position.x = 0;
+      model.position.z = 0;
       hips.visible = false;
     },
     step(speed, dt, avatar) {
@@ -98,7 +102,7 @@ export function walk(v, dt) {
   w.position.y = altitude(w.position.x, w.position.z);
   v.pedestrian = [w.position.x, w.position.z, w.rotation.y];
   player.step(go * 2.6, dt, v.profile.avatar);
-  w.localToWorld(eye.set(0, 3.6, 5.5));
+  w.localToWorld(eye.set(0, 2.55, 4.15));
   camera.position.lerp(eye, 1 - Math.exp(-10 * dt));
-  camera.lookAt(w.position.x, w.position.y + 1.2, w.position.z);
+  camera.lookAt(w.position.x, w.position.y + 1.05, w.position.z);
 }

@@ -30,7 +30,7 @@ sun.shadow.normalBias = 0.026;
 sun.shadow.bias = -0.00019;
 const top = { value: new T.Color() },
   edge = { value: new T.Color() };
-scene.fog = new T.FogExp2(edge.value, 0.009);
+scene.fog = new T.FogExp2(edge.value, 0.0032);
 let sky = new T.Mesh(
   new T.SphereGeometry(260, 32, 20),
   new T.ShaderMaterial({
@@ -131,9 +131,9 @@ export function light(hour, t, pos, { wet, hail, wind, season, blend }) {
   sun.target.position.copy(pos);
   sun.color.copy(white).lerp(warm, gold);
   sun.intensity = 3.1 * T.MathUtils.smoothstep(h, 0, 0.32) * (1 - 0.82 * wet);
-  ambient.intensity = 0.32 + d * 1.12;
+  ambient.intensity = 0.55 + d * 1.35;
   ambient.color.set(0x86aaff).lerp(white, d);
-  renderer.toneMappingExposure = 0.92;
+  renderer.toneMappingExposure = 1.08;
   rain.visible = wet > 0.28;
   if (rain.visible) {
     rain.count = Math.floor(wet * 450);

@@ -112,6 +112,11 @@ const ring = mesh(
   4,
   14,
 );
+ring.rotation.x = -Math.PI / 2;
+ring.position.y = 0.035;
+ring.scale.setScalar(0.7);
+ring.material.opacity = 0.28;
+ring.material.transparent = true;
 const gust = { value: 1 };
 const wind = { value: 0 };
 function windy(m,billboard=false) {m.customProgramCacheKey=()=>billboard?"crop":"weed";
@@ -268,8 +273,7 @@ export function grow(
   dry.roughness = 0.97 - wet * 0.6;
   seeded.roughness = 0.8 - wet * 0.56;
   dry.color.set(0xad7d48).multiplyScalar(1 - wet * 0.48);
-  ring.rotation.y = t;
-  ring.position.y = 4 + 0.25 * Math.sin(t * 2);
+  ring.rotation.z = t * 0.2;
   for (let c of cells)
     if (c.state >= 2 && c.state < 5) {
       c.age +=
