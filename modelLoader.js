@@ -6,6 +6,12 @@ import { asphaltMaterial, gravelMaterial } from "./countryside.js";
 
 const loader = new GLTFLoader();
 const cache = new Map();
+export const catalogModels = {
+  combine: "./models/cc0-agri/combine_harvester.glb",
+  jd8r: "./models/cc0-agri/tractor_with_grain_cart.glb",
+  fendt: "./models/cc0-agri/tractor_with_open_planter.glb",
+  r4045: "./models/cc0-agri/self_propelled_sprayer.glb",
+};
 const textures = new T.TextureLoader();
 
 function useTexture(material, url, { roughness = 0.8, repeat = 8 } = {}) {
@@ -52,6 +58,11 @@ export function loadModel(url, { target = 1 } = {}) {
   return pending.then((root) => root.clone(true));
 }
 
+export function loadCatalogAsset(id, options) {
+  const url = catalogModels[id];
+  return url ? loadModel(url, options) : Promise.reject(Error("procedural fallback"));
+}
+
 export async function loadWorldAssets() {
   useTexture(groundMaterial, "./textures/grass_ground.jpg", { repeat: 10, roughness: 0.96 });
   useTexture(dry, "./textures/grass_ground.jpg", { repeat: 4, roughness: 0.92 });
@@ -63,6 +74,12 @@ export async function loadWorldAssets() {
     ["./models/boulder_01/boulder_01_1k.gltf", [-43, 0, 42], 2.8],
     ["./models/modular_chainlink_fence/modular_chainlink_fence_1k.gltf", [-44, 0, -8], 7],
     ["./models/covered_car/covered_car_1k.gltf", [43, 0, -47], 4.2],
+    ["./models/cc0-agri/combine_harvester.glb", [18, 0, 30], 6],
+    ["./models/cc0-agri/tractor_with_grain_cart.glb", [31, 0, 27], 7],
+    ["./models/cc0-agri/self_propelled_sprayer.glb", [-30, 0, 27], 7],
+    ["./models/cc0-agri/machinery_shed_workshop.glb", [45, 0, -47], 12],
+    ["./models/cc0-agri/grain_silo_battery.glb", [28, 0, -38], 10],
+    ["./models/cc0-agri/silo_bag.glb", [8, 0, 33], 5],
   ];
   document.documentElement.dataset.assets = "loading";
   const loaded = await Promise.allSettled(

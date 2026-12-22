@@ -27,3 +27,21 @@ Las texturas fueron descargadas en JPG 1K desde la API de materiales de Poly Hav
 ## Vehículos y maquinaria
 
 No se integraron modelos de tractores, cosechadoras o implementos de marcas reales porque no se encontró una descarga CC0 verificable y suficientemente liviana para distribuir desde GitHub Pages. Las 24 máquinas y 20 implementos continúan usando los modelos procedurales mejorados, sin perder ninguna entrada del concesionario.
+
+## Biblioteca agrícola CC0
+
+Fuente: [kayquer/agribusiness-agriculture-3d-props](https://github.com/kayquer/agribusiness-agriculture-3d-props), licencia CC0-1.0.
+
+Se descargaron modelos GLB livianos para el entorno y referencias visuales agrícolas. Se muestran como maquinaria estacionada y decoración, mientras la conducción y las físicas siguen usando el catálogo procedural.
+
+- `combine_harvester.glb`
+- `tractor_with_grain_cart.glb`
+- `tractor_with_open_planter.glb`
+- `self_propelled_sprayer.glb`
+- `machinery_shed_workshop.glb`
+- `grain_silo_battery.glb`
+- `silo_bag.glb`
+- `farmhouse_with_veranda.glb`
+- `cattle_feedlot.glb`
+
+Los mods de KingMods y de otros portales de Farming Simulator no se redistribuyen automáticamente. Cada mod puede tener licencia propia, restricciones de reempaquetado, assets de marcas o enlaces de descarga que no autorizan integrarlo en FS-27. Para incorporarlos legalmente haría falta una licencia explícita del autor o que el archivo indique una licencia compatible.
